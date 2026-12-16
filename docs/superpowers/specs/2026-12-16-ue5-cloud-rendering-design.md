@@ -31,9 +31,9 @@
 
 ### 3.1 选定方案：每用户一个独立 UE 实例 + 官方 Pixel Streaming 2 基础设施
 
-- UE 5.9 + `EpicGames/PixelStreamingInfrastructure` 的 UE5.9 分支（Signalling Server、Matchmaker/SFU 等组件按官方 README 取用，所需组件为信令服务器与前端播放器）。
+- UE 5.8 + `EpicGames/PixelStreamingInfrastructure` 的 UE5.8 分支（Signalling Server、Matchmaker/SFU 等组件按官方 README 取用，所需组件为信令服务器与前端播放器）。
 - 自研仅限：UE C++ 工程、占位场景、PowerShell 编排脚本、极简入口页、文档。
-- 版本事实依据：UE 5.9 于 2026-12-10 发布；UE 5.5 引入 Pixel Streaming 2（PS2），5.6 起官方开发重心转向 PS2，PS1 仅关键修复；官方要求基础设施分支与 UE 版本对齐。
+- 版本事实依据：UE 5.5 引入 Pixel Streaming 2（PS2），5.6 起官方开发重心转向 PS2，PS1 仅关键修复；官方要求基础设施分支与 UE 版本对齐。UE 5.9 虽于 2026-12-10 发布，但 `PixelStreamingInfrastructure` 仓库当前最高分支为 UE5.8，尚无 UE5.9 分支，因此本期主版本定为 UE 5.8 + UE5.8 分支。
 
 ### 3.2 否决方案：单 UE 实例自研多路独立视角
 
@@ -55,7 +55,7 @@
 - 运行/验证机：用户的 Windows 笔记本（RTX 5060 Ti 8G 独显 + 32G 内存）。用户手动执行命令并把输出/日志贴回；开发机侧据此修改。
 - C++ 编译、打包、真机推流只能在 Windows 笔记本上验证，设计不承诺开发机侧可运行 UE 相关验证。
 - 工程为纯 C++ UE 工程：仓库内不编辑二进制资产。唯一需用户在 UE 编辑器中手动保存的资源是一个空关卡 `Content/Maps/Factory.umap`（一次点击，不入库），其余场景、光源、相机、输入全部由 C++ 程序化创建。
-- 版本对齐规则：UE 5.9 配 PixelStreamingInfrastructure UE5.9 分支。若 UE 5.9 安装或插件出现阻塞问题，整体回退到 UE 5.8 + UE5.8 分支，不混搭。
+- 版本对齐规则：UE 5.8 配 PixelStreamingInfrastructure UE5.8 分支。只有当官方仓库出现 UE5.9 分支后才考虑整体升级到 UE 5.9 + UE5.9 分支，不混搭。
 - 外部依赖：Epic 账号与 Epic Games Launcher、Visual Studio 2022（“使用 C++ 的游戏开发”工作负载）、Node.js LTS、Git、磁盘 ≥200GB。笔记本访问 Epic 与 GitHub 的网络可用性是环境风险（见第 10 节）。
 
 ## 5. 总体架构
@@ -98,9 +98,9 @@ flowchart LR
 组件：
 
 1. UE 打包应用（含 PS2 插件）。
-2. 官方 Signalling Server（Node.js，来自 PixelStreamingInfrastructure UE5.9 分支）。
+2. 官方 Signalling Server（Node.js，来自 PixelStreamingInfrastructure UE5.8 分支）。
 3. 官方前端播放器（同分支 `Frontend` 静态产物）+ 仓库自带的极简入口页 `web/index.html`。
-4. 启动脚本传入 `StreamId` 与信令地址参数（`-PixelStreamingURL`、StreamId 参数等具体键名以 UE5.9 分支官方 README 实测为准，集中在脚本与文档中定义）。
+4. 启动脚本传入 `StreamId` 与信令地址参数（PS2 命令行参数：`-PixelStreamingSignallingURL=ws://<信令主机>:<streamer_port>`、`-PixelStreamingID=<StreamId>`；`-PixelStreamingURL` 为兼容旧别名）。
 
 链路：
 
@@ -119,7 +119,7 @@ sequenceDiagram
 ```
 
 - 编码：默认 H.264 硬件编码（NVENC），目标分辨率 1280×720、目标 30fps（参数化可调）。
-- 网络：信令 TCP（HTTP/WebSocket），媒体 UDP；端口使用 UE5.9 分支默认值并集中定义在脚本与部署文档；Windows 防火墙仅放行内网网段。
+- 网络：信令 TCP（HTTP/WebSocket），媒体 UDP；默认 `streamer_port=8888`、`player_port=80`（本项目改用 `player_port=8080` 规避 80 端口占用，集中定义在 `config/sessions.json` 与脚本中）；Windows 防火墙仅放行内网网段。
 - 入口页与 `sessions.json`：列出每个 StreamId 的播放器链接（例如 s1、s2、s3）；播放器页使用官方前端支持的 URL 参数指定目标 StreamId（参数名以官方前端实现为准，固化在 `web/index.html` 与文档中）。
 - 验收标准（单路）：
   1. 内网另一台设备浏览器打开入口页并进入某 StreamId，看到厂区画面且设备动画持续变化。
@@ -145,14 +145,14 @@ sequenceDiagram
 
 ### 6.4 Windows 执行与验收
 
-前置条件（首次一次性）：Windows 10/11 64 位 + 较新 NVIDIA 驱动；SSD 预留 ≥200GB；Epic 账号与 Launcher 安装 UE 5.9；Visual Studio 2022 勾选“使用 C++ 的游戏开发”；Node.js LTS；Git；PowerShell 5.1；内网可访问 Epic 与 GitHub（若不能访问 GitHub，需提前以镜像或离线拷贝方式获取 PixelStreamingInfrastructure）。
+前置条件（首次一次性）：Windows 10/11 64 位 + 较新 NVIDIA 驱动；SSD 预留 ≥200GB；Epic 账号与 Launcher 安装 UE 5.8；Visual Studio 2022 勾选“使用 C++ 的游戏开发”；Git；PowerShell 5.1（Node.js v22 由官方脚本自动下载，无需预装）；内网可访问 Epic 与 GitHub（若不能访问 GitHub，需提前以镜像或离线拷贝方式获取 PixelStreamingInfrastructure）。
 
 步骤与里程碑：
 
 | 阶段 | 操作 | 通过标准 | 产出 |
 |---|---|---|---|
 | M1 | 在 Windows 拉取本仓库；运行 `scripts/check-env.ps1` | UE 路径/版本、VS 编译工具、Node、Git 全部识别并输出 | 环境记录 |
-| M2 | 运行 `scripts/setup-infra.ps1`（固化官方 UE5.9 分支 README 步骤：clone、依赖安装、前端/信令构建）后 `start-server.ps1` | 信令 + 前端页面内网可访问；无流时页面显示等待/无流属正常 | setup 脚本、日志 |
+| M2 | 运行 `scripts/setup-infra.ps1`（官方 UE5.8 分支步骤：clone、依赖安装、前端/信令构建）后 `start-server.ps1` | 信令 + 前端页面内网可访问；无流时页面显示等待/无流属正常 | setup 脚本、日志 |
 | M3 | 在编辑器保存空关卡 `Content/Maps/Factory.umap`；运行 `scripts/package.ps1` 调 UAT 打包 Win64 | 打包成功产出可执行文件 | 打包说明 |
 | M4 | `start-server.ps1` + `start-stream.ps1 -StreamId s1`，内网另一设备浏览器访问 | 6.2 节四条单路验收标准全部通过 | 单路验收记录 |
 | M5 | `start-streams.ps1 -Count 2` 再到 `-Count 3`，各自浏览器独立控制 | 各自操作互不影响；记录 `nvidia-smi` 与播放器统计 | 标定记录、多路验收记录 |
@@ -194,7 +194,7 @@ Build/ logs/                # 产物与日志（不入库）
 
 | 风险 | 缓解 |
 |---|---|
-| UE 5.9 刚发布（2026-12-10），插件或工具链可能有新问题 | 整体回退到 UE 5.8 + UE5.8 基础设施分支的既定退路，不混搭版本 |
+| UE 5.9 刚发布（2026-12-10）但官方基础设施尚无 UE5.9 分支 | 主版本锁定 UE 5.8 + UE5.8 分支；待官方发布 UE5.9 分支后再评估升级 |
 | 笔记本 8GB 显存撑不住 3 路 | 降 Medium 画质档/分辨率/帧率；停在 2 路；必要时上第二台 GPU 节点，代码不改 |
 | 纯 C++ 工程无资产导致打包后黑屏或缺失基础几何体 | 打包配置显式 cook 引擎基础几何体目录；M3/M4 验收必须看到真实画面与动画 |
 | 索引/防火墙导致内网其他设备连不上 | 部署文档列明 TCP/UDP 端口与内网入站规则；从第二台设备做验收 |
