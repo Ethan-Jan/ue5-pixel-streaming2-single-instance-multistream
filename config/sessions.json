@@ -1,0 +1,11 @@
+{
+  "server": {
+    "playerPort": 8080,
+    "streamerPort": 8888
+  },
+  "streams": [
+    { "id": "s1", "name": "工位 1" },
+    { "id": "s2", "name": "工位 2" },
+    { "id": "s3", "name": "工位 3" }
+  ]
+}
