@@ -20,7 +20,7 @@ test('sessionListHtml renders one link per stream and escapes names', () => {
 });
 
 test('sessions.json defines unique valid stream ids and numeric ports', () => {
-  const cfg = JSON.parse(readFileSync(new URL('../config/sessions.json', import.meta.url), 'utf8'));
+  const cfg = JSON.parse(readFileSync(new URL('../Config/sessions.json', import.meta.url), 'utf8'));
   assert.ok(Number.isInteger(cfg.server.playerPort));
   assert.ok(Number.isInteger(cfg.server.streamerPort));
   assert.ok(Array.isArray(cfg.streams) && cfg.streams.length >= 3);

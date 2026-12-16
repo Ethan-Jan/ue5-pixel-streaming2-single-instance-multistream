@@ -1,0 +1,55 @@
+# Windows 笔记本一次性搭建（M1–M3）
+
+所有命令在仓库根目录的 PowerShell 5.1 中执行。若脚本被执行策略拦截，先在当前窗口运行：
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+
+## 前置条件
+
+- Windows 10/11 64 位，较新 NVIDIA 驱动，SSD 预留 ≥150GB（建议 200GB）。
+- Epic Games Launcher 已安装 **Unreal Engine 5.8**（默认路径 `C:\Program Files\Epic Games\UE_5.8`；其他路径设置环境变量 `UE_ROOT`）。
+- Visual Studio 2022，勾选“使用 C++ 的游戏开发”工作负载。
+- Git；内网可访问 Epic 与 GitHub。Node.js 无需预装（官方脚本自动下载便携 Node v22.14.0）。
+
+## 拉取仓库
+
+```powershell
+git clone <本仓库远端地址> UE5-project
+cd UE5-project
+```
+
+## M1 环境检查
+
+```powershell
+.\scripts\check-env.ps1
+```
+
+期望：逐项 `PASS  ...`，最后输出 `ENV OK`。失败时整段输出贴回。
+
+## M2 官方基础设施与信令服务
+
+```powershell
+.\scripts\setup-infra.ps1
+.\scripts\start-server.ps1
+```
+
+期望：
+- `setup-infra.ps1` 末尾输出 `Infra ready.`（首次会下载 Node、安装依赖、构建前端，耗时数分钟）。
+- `start-server.ps1` 输出 `Signalling server running (pid ...)` 与 `Local:  http://localhost:8080/`。
+- 浏览器打开 `http://localhost:8080/` 能看到“数字厂区云渲染”入口页与 3 个工位链接（此时点进去无流属正常）。
+- 信令日志 `logs\signalling.out.log` 中应出现 streamer 端口 8888 与 player 端口 8080 的监听行。
+
+停止：`.\scripts\stop-all.ps1`。
+
+## M3 创建空关卡并打包
+
+1. 双击 `FactoryCloud.uproject` 打开 UE 5.8 编辑器（首次会提示编译 C++ 模块，同意编译；若提示 PixelStreaming2 插件缺失，把报错贴回）。
+2. File → New Level → **Empty Level**，保存为 `Content/Maps/Factory`（生成 `Content/Maps/Factory.umap`，已在 .gitignore 忽略）。
+3. 关闭编辑器，打包：
+
+```powershell
+.\scripts\package.ps1 -Config Shipping
+```
+
+（调试阶段可用 `-Config Development`。）
+
+期望：末尾输出 `Packaged: ...\Build\Windows\...\FactoryCloud.exe`，并生成 `Build\exe-path.txt`。
