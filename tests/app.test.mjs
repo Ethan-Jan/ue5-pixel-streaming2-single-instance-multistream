@@ -30,3 +30,10 @@ test('sessions.json defines unique valid stream ids and numeric ports', () => {
     assert.match(id, /^[a-z0-9][a-z0-9-]*$/);
   }
 });
+
+test('sessions.json instance defaults match executable slot count', () => {
+  const cfg = JSON.parse(readFileSync(new URL('../Config/sessions.json', import.meta.url), 'utf8'));
+  assert.ok(cfg.instance.streams >= 1 && cfg.instance.streams <= cfg.streams.length);
+  assert.ok(cfg.instance.width >= 320 && cfg.instance.height >= 240);
+  assert.ok(cfg.instance.fps >= 1 && cfg.instance.fps <= 120);
+});

@@ -35,7 +35,7 @@ cd UE5-project
 期望：
 - `setup-infra.ps1` 末尾输出 `Infra ready.`（首次会下载 Node、安装依赖、构建前端，耗时数分钟）。
 - `start-server.ps1` 输出 `Signalling server running (pid ...)` 与 `Local:  http://localhost:8080/`。
-- 浏览器打开 `http://localhost:8080/` 能看到“数字厂区云渲染”入口页与 3 个工位链接（此时点进去无流属正常）。
+- 浏览器打开 `http://localhost:8080/` 能看到“数字厂区云渲染”入口页与 3 个工位链接（此时无 UE 实例，点进去显示等待属正常）。
 - 信令日志 `logs\signalling.out.log` 中应出现 streamer 端口 8888 与 player 端口 8080 的监听行。
 
 停止：`.\scripts\stop-all.ps1`。

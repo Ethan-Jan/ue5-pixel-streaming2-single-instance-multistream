@@ -8,6 +8,7 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** Programmatically generated placeholder factory: geometry + shared animated machinery. */
 UCLASS()
 class FACTORYCLOUD_API AFactorySceneActor : public AActor
 {
@@ -27,14 +28,23 @@ private:
     TObjectPtr<UStaticMesh> CubeMesh;
 
     UPROPERTY()
+    TObjectPtr<UStaticMesh> CylinderMesh;
+
+    UPROPERTY()
     TObjectPtr<UMaterialInterface> BasicMaterial;
 
     UPROPERTY()
     TArray<TObjectPtr<UStaticMeshComponent>> SpinParts;
 
-    TArray<float> SpinSpeeds;
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMeshComponent>> SlideParts;
 
-    UStaticMeshComponent* AddBox(const FVector& CenterMeters, const FVector& SizeMeters);
-    void AddBuilding(const FVector& CenterMeters, const FVector& SizeMeters);
-    void AddMachine(const FVector& BaseMeters, float SpinDegPerSec);
+    TArray<float> SpinSpeeds;
+    TArray<FVector> SlideOrigins;
+    TArray<float> SlidePhases;
+
+    UStaticMeshComponent* AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
+    void AddBuilding(const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
+    void AddMachine(const FVector& BaseMeters, float SpinDegPerSec, const FLinearColor& Color);
+    void AddConveyor(const FVector& BaseMeters, const FLinearColor& Color);
 };

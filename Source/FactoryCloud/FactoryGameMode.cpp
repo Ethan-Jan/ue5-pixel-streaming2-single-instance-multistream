@@ -1,7 +1,6 @@
 #include "FactoryGameMode.h"
-#include "FactoryCameraPawn.h"
-#include "FactoryPlayerController.h"
 #include "FactoryScene.h"
+#include "FactoryStreamCoordinator.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Engine/DirectionalLight.h"
@@ -12,8 +11,7 @@
 
 AFactoryGameMode::AFactoryGameMode()
 {
-    DefaultPawnClass = AFactoryCameraPawn::StaticClass();
-    PlayerControllerClass = AFactoryPlayerController::StaticClass();
+    // Views are produced by per-session scene captures, not by the local player's pawn.
 }
 
 static FString GetFactoryArg(const TCHAR* Key, const FString& DefaultValue)
@@ -64,6 +62,7 @@ void AFactoryGameMode::StartPlay()
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
     World->SpawnActor<AFactorySceneActor>(AFactorySceneActor::StaticClass(), FTransform::Identity, Params);
+    World->SpawnActor<AFactoryStreamCoordinator>(AFactoryStreamCoordinator::StaticClass(), FTransform::Identity, Params);
 
     // Key light (casts shadows) and fill light (no shadows), both movable to avoid baked lighting.
     const FTransform KeyTransform(FRotator(-50.f, 30.f, 0.f));

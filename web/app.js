@@ -13,7 +13,8 @@ export function playerUrl(streamId) {
 }
 
 export function sessionListHtml(streams) {
-  return '<ul>' + streams.map((s) =>
-    `<li><a href="${escapeHtml(playerUrl(s.id))}">${escapeHtml(s.name || s.id)}</a> <span>(${escapeHtml(s.id)})</span></li>`
-  ).join('') + '</ul>';
+  return '<ul>' + streams.map((s) => {
+    const description = s.description ? `<span class="desc">${escapeHtml(s.description)}</span>` : '';
+    return `<li><a href="${escapeHtml(playerUrl(s.id))}">${escapeHtml(s.name || s.id)}</a> <span>(${escapeHtml(s.id)})</span>${description}</li>`;
+  }).join('') + '</ul>';
 }

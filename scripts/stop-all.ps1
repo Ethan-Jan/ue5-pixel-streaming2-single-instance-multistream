@@ -1,7 +1,3 @@
-param(
-    [string]$StreamId = ''
-)
-
 . "$PSScriptRoot\lib\common.ps1"
 
 $root = Get-RepoRoot
@@ -24,7 +20,7 @@ function Stop-FromPidFile {
             Write-Warning "Skipping pid $procId : process '$($p.ProcessName)' does not match $($AllowedPatterns -join '/')"
         }
     }
-    Remove-Item -Force -LiteralPath $PidFile
+    Remove-Item -Force -LiteralPath $pidFile
 }
 
 if (-not (Test-Path -LiteralPath $logs)) {
@@ -32,14 +28,6 @@ if (-not (Test-Path -LiteralPath $logs)) {
     exit 0
 }
 
-if (-not [string]::IsNullOrWhiteSpace($StreamId)) {
-    $streamPid = Join-Path $logs "stream-$StreamId.pid"
-    if (-not (Test-Path -LiteralPath $streamPid)) { Fail "No pid file for stream $StreamId" }
-    Stop-FromPidFile -PidFile $streamPid -AllowedPatterns @('FactoryCloud*')
-} else {
-    Get-ChildItem -LiteralPath $logs -Filter 'stream-*.pid' -ErrorAction SilentlyContinue | ForEach-Object {
-        Stop-FromPidFile -PidFile $_.FullName -AllowedPatterns @('FactoryCloud*')
-    }
-    Stop-FromPidFile -PidFile (Join-Path $logs 'server.pid') -AllowedPatterns @('node')
-    Write-Host 'All stopped.'
-}
+Stop-FromPidFile -PidFile (Join-Path $logs 'instance.pid') -AllowedPatterns @('FactoryCloud*')
+Stop-FromPidFile -PidFile (Join-Path $logs 'server.pid') -AllowedPatterns @('node')
+Write-Host 'Instance and signalling server stopped.'

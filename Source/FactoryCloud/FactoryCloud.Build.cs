@@ -11,7 +11,16 @@ public class FactoryCloud : ModuleRules
             "Core",
             "CoreUObject",
             "Engine",
-            "InputCore"
+            "InputCore",
+            "RHI",
+            "RenderCore",
+            "Slate",
+            "SlateCore",
+            "ApplicationCore",
+            "PixelCapture",
+            "PixelStreaming2",
+            "PixelStreaming2Core",
+            "PixelStreaming2Input"
         });
     }
 }

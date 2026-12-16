@@ -3,9 +3,15 @@
     "playerPort": 8080,
     "streamerPort": 8888
   },
+  "instance": {
+    "streams": 3,
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
   "streams": [
-    { "id": "s1", "name": "工位 1" },
-    { "id": "s2", "name": "工位 2" },
-    { "id": "s3", "name": "工位 3" }
+    { "id": "s1", "name": "工位 1", "description": "厂区西侧独立视角" },
+    { "id": "s2", "name": "工位 2", "description": "厂区中轴独立视角" },
+    { "id": "s3", "name": "工位 3", "description": "厂区东侧独立视角" }
   ]
 }
