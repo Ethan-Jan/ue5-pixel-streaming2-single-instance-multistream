@@ -27,3 +27,25 @@
 
 结论：单机最多可稳定承载 ____ 路（画质档 ____ / 分辨率 ____）。
 若超出本机：按设计文档 6.3 节在第二台 GPU 机器运行同样的打包产物与 `start-stream.ps1 -SignallingUrl ws://<中心机IP>:8888 -StreamId node2-s1`，在 `Config/sessions.json` 增加 `node2-s1` 即可。
+
+## 本机（macOS）静态链路验证 —— 已完成
+
+信号与前端不需要 GPU，已在开发机（macOS）用官方 UE5.8 分支源码复现并验证 M2 的 Web 链路；UE 画面/推流仍需 Windows 笔记本（M3–M5）。
+
+步骤（在 worktree 根目录）：
+
+```bash
+git clone --depth 1 --branch UE5.8 https://github.com/EpicGames/PixelStreamingInfrastructure.git third_party/PixelStreamingInfrastructure
+cd third_party/PixelStreamingInfrastructure/SignallingWebServer/platform_scripts/bash && ./setup.sh --build
+cd ../..
+cp ../../../web/index.html ../../../web/app.js ../../../Config/sessions.json www/
+node dist/index.js --serve --console_messages verbose --log_config --https_redirect \
+  --player_port 8080 --streamer_port 8888 "--http_root=$PWD/www" --homepage player.html
+```
+
+实测结果（浏览器 + 日志证据）：
+
+- `http://localhost:8080/` 返回本仓库入口页，渲染 3 个链接：`./player.html?StreamerId=s1` / `s2` / `s3`；`sessions.json`、`player.html` 均 HTTP 200。
+- 点击“工位 1”进入官方播放器，URL 为 `player.html?StreamerId=s1`，设置面板显示 Stream ID `s1`（证明 `StreamerId` URL 参数被官方前端读取）；点击画面后显示 `WAITING FOR S1 TO BECOME AVAILABLE.`（无 streamer 时的预期状态）。
+- 信令日志 `SignallingWebServer/logs/server-2026-12-16.log`：`New player connection` → `Registered new player` → `config` (protocolVersion 1.3.0) → 周期性 `listStreamers` / `streamerList ids:[]`，证明浏览器到信令的 WebSocket 协议链路通。
+- `--homepage player.html` 与 `express.static` 的 `index.html` 并存时，`/` 由静态中间件先命中本仓库入口页；无需改 `start-server.ps1` 参数。
