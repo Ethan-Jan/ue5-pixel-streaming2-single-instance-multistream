@@ -70,7 +70,7 @@ flowchart LR
   B2 <=>|WebRTC| UE2[UE 实例 s2]
   UE1 -->|ws 信令| SIG
   UE2 -->|ws 信令| SIG
-  CFG[config/sessions.json] --> FE
+  CFG[Config/sessions.json] --> FE
   SCR[PowerShell 脚本: start-server / start-stream / start-streams / stop-all] --> SIG
   SCR --> UE1
   SCR --> UE2
@@ -79,7 +79,7 @@ flowchart LR
 - 信令服务器只做 WebSocket 信令与浏览器-实例匹配，不做渲染；放在一台中心机器（笔记本或任一 GPU 节点均可）。
 - 媒体流为浏览器与 UE 实例之间的 WebRTC 直连（局域网，无 TURN/SFU）。
 - 每个 UE 实例启动参数携带中心信令地址与唯一 StreamId。
-- 入口页为纯静态 `web/index.html`，读取 `config/sessions.json` 列出各 StreamId 的播放器链接；无登录、无后台。
+- 入口页为纯静态 `web/index.html`，读取 `Config/sessions.json` 列出各 StreamId 的播放器链接；无登录、无后台。
 
 ## 6. 模块设计
 
@@ -119,7 +119,7 @@ sequenceDiagram
 ```
 
 - 编码：默认 H.264 硬件编码（NVENC），目标分辨率 1280×720、目标 30fps（参数化可调）。
-- 网络：信令 TCP（HTTP/WebSocket），媒体 UDP；默认 `streamer_port=8888`、`player_port=80`（本项目改用 `player_port=8080` 规避 80 端口占用，集中定义在 `config/sessions.json` 与脚本中）；Windows 防火墙仅放行内网网段。
+- 网络：信令 TCP（HTTP/WebSocket），媒体 UDP；默认 `streamer_port=8888`、`player_port=80`（本项目改用 `player_port=8080` 规避 80 端口占用，集中定义在 `Config/sessions.json` 与脚本中）；Windows 防火墙仅放行内网网段。
 - 入口页与 `sessions.json`：列出每个 StreamId 的播放器链接（例如 s1、s2、s3）；播放器页使用官方前端支持的 URL 参数指定目标 StreamId（参数名以官方前端实现为准，固化在 `web/index.html` 与文档中）。
 - 验收标准（单路）：
   1. 内网另一台设备浏览器打开入口页并进入某 StreamId，看到厂区画面且设备动画持续变化。
@@ -138,7 +138,7 @@ sequenceDiagram
   - 启动前做预检（`nvidia-smi` 显存余量 + 系统可用内存），不足时打印明确警告但不强行阻断。
 - 标定预期 [INFERENCE，以笔记本实测为准]：每实例占位轻量场景 720p/30 粗估显存 1–2GB、内存 3–5GB；5060 Ti 8G + 32G 上 1 路必须稳，2–3 路有希望，允许降 Medium 画质档或降分辨率/帧率；仍不够则减少路数或把部分实例放到第二台 GPU 机器。
 - 实测方法：2–3 个浏览器各占一个 StreamId，分别移动相机证明互不影响；采样 `nvidia-smi` 显存/GPU 利用率与各播放器统计帧率，把数据记录到文档形成标定基线。
-- 水平扩展：中心信令服务器保持不变；新 GPU 节点运行同一份打包产物与 `start-stream.ps1`，传入中心信令地址与节点前缀 StreamId（如 `node2-s1`）；在 `config/sessions.json` 添加入口即可。代码零改动。
+- 水平扩展：中心信令服务器保持不变；新 GPU 节点运行同一份打包产物与 `start-stream.ps1`，传入中心信令地址与节点前缀 StreamId（如 `node2-s1`）；在 `Config/sessions.json` 添加入口即可。代码零改动。
 - 带宽粗略估算：720p30 H.264 每路约 2–5 Mbps，千兆内网下 2–3 路不构成瓶颈。
 - 编码会话上限：消费级 N 卡存在 NVENC 并发编码会话上限（公开论坛回复提到消费卡为 8 路，具体以 5060 Ti 实测为准）；2–3 路不触碰该上限。
 - 扩容硬件建议（仅在超出单机时）：每新增 3 路独立轻量流建议一块 ≥12–16GB 显存 N 卡节点（如 RTX 4070 Ti Super 16G / 4080 / 4090 级别），系统内存每路按 5GB 起配；重场景按实测线性重算；无需专业卡，除非单卡并发超过 6–8 路或需要 4K/高帧率编码。
@@ -180,10 +180,10 @@ sequenceDiagram
 ```text
 FactoryCloud.uproject
 Source/FactoryCloud/        # C++ 模块：GameMode、相机 Pawn、场景生成器、画质参数解析等
-Config/                     # DefaultEngine.ini / DefaultGame.ini / 输入与打包配置
+-Config/                     # DefaultEngine.ini / DefaultGame.ini / sessions.json
 Content/Maps/Factory.umap   # 用户在 Windows 编辑器保存的空关卡（不入库，.gitignore 忽略）
 web/index.html              # 极简入口页
-config/sessions.json        # StreamId 与显示信息
+-Config/sessions.json        # StreamId 与显示信息（与 UE Config 同目录，规避大小写不敏感文件系统冲突）
 scripts/                    # check-env / setup-infra / package / start-server / start-stream / start-streams / stop-all
 docs/                       # 搭建、运行、排障、验收、标定记录、本设计文档
 third_party/                # clone 的 PixelStreamingInfrastructure（不入库）
