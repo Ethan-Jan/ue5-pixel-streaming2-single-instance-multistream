@@ -1,0 +1,23 @@
+.worktrees/
+
+# Build products and logs
+Build/
+logs/
+
+# Cloned official infrastructure
+third_party/
+
+# UE generated artifacts
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+
+# User-generated empty level (created on Windows, see docs/windows-setup.md)
+Content/Maps/*.umap
+
+# Test/editor leftovers
+.DS_Store

@@ -1,0 +1,8 @@
+{
+  "name": "factory-cloud-rendering",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

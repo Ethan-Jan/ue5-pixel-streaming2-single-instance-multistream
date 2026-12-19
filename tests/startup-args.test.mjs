@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const scriptPath = fileURLToPath(new URL('../scripts/start-instance.ps1', import.meta.url));
+const coordinatorPath = fileURLToPath(new URL('../Source/FactoryCloud/FactoryStreamCoordinator.cpp', import.meta.url));
+
+test('start-instance.ps1 forwards configured stream ids to UE', () => {
+  const source = readFileSync(scriptPath, 'utf8');
+  assert.match(source, /-FactoryStreamIds=/);
+});
+
+test('start-instance.ps1 derives stream ids from sessions.json', () => {
+  const source = readFileSync(scriptPath, 'utf8');
+  assert.match(source, /cfg\.streams \| Select-Object -First \$Streams/);
+});
+
+test('coordinator does not generate stream ids locally', () => {
+  const source = readFileSync(coordinatorPath, 'utf8');
+  assert.doesNotMatch(source, /s%d/);
+  assert.match(source, /ParseStreamIds\(/);
+});
