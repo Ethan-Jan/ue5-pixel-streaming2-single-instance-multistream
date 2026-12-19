@@ -37,10 +37,10 @@ Copy-Item -Force -LiteralPath (Join-Path $root 'Config\sessions.json') -Destinat
 $outLog = Join-Path $logs 'signalling.out.log'
 $errLog = Join-Path $logs 'signalling.err.log'
 $argsList = @(
+    $serverJs,
     '--serve',
-    '--console_messages', 'verbose',
+    '--console_messages=verbose',
     '--log_config',
-    '--https_redirect',
     '--player_port', "$PlayerPort",
     '--streamer_port', "$StreamerPort",
     "--http_root=`"$www`"",

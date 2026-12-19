@@ -13,8 +13,8 @@ function Report {
 }
 
 $ue = Find-UE5Root
-if ($ue) { $ueDetail = $ue } else { $ueDetail = 'not found; install UE 5.8 or set UE_ROOT' }
-Report 'UE 5.8' ($null -ne $ue) $ueDetail
+if ($ue) { $ueDetail = $ue } else { $ueDetail = 'not found; install UE 5.9 or set UE_ROOT' }
+Report 'UE 5.9 (or 5.8)' ($null -ne $ue) $ueDetail
 if ($ue) {
     $uat = Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat'
     Report 'RunUAT.bat' (Test-Path -LiteralPath $uat) $uat
@@ -25,7 +25,7 @@ if ($ue) {
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vsPath = ''
 if (Test-Path -LiteralPath $vswhere) {
-    $vsPath = (& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+    $vsPath = (& $vswhere -latest -products Microsoft.VisualStudio.Product.BuildTools Microsoft.VisualStudio.Product.Community Microsoft.VisualStudio.Product.Professional Microsoft.VisualStudio.Product.Enterprise -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
 }
 if ([string]::IsNullOrWhiteSpace($vsPath)) { $vsDetail = 'not found; install VS 2022 with game-dev C++ workload' } else { $vsDetail = $vsPath }
 Report 'Visual Studio C++ tools' (-not [string]::IsNullOrWhiteSpace($vsPath)) $vsDetail

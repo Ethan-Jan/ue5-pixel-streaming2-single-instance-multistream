@@ -8,10 +8,53 @@
 
 namespace
 {
-    FString GetFactoryValue(const TCHAR* Key, const FString& DefaultValue)
+    TArray<FString> ParseStreamIds(const FString& Value, int32 ExpectedCount)
+    {
+        TArray<FString> Ids;
+        const TCHAR* Chars = *Value;
+        const int32 Length = Value.Len();
+        int32 Start = 0;
+        for (int32 Index = 0; Index <= Length; ++Index)
+        {
+            if (Index != Length && Chars[Index] != TCHAR(','))
+            {
+                continue;
+            }
+            if (Index > Start)
+            {
+                Ids.Add(Value.Mid(Start, Index - Start));
+            }
+            Start = Index + 1;
+        }
+
+        TSet<FString> UniqueIds(Ids);
+        if (Ids.Num() != ExpectedCount || UniqueIds.Num() != Ids.Num())
+        {
+            return TArray<FString>();
+        }
+        for (const FString& Id : Ids)
+        {
+            bool bValid = Id.Len() > 0;
+            for (const TCHAR Char : Id)
+            {
+                if (!FChar::IsAlnum(Char) && Char != TCHAR('_') && Char != TCHAR('-'))
+                {
+                    bValid = false;
+                    break;
+                }
+            }
+            if (!bValid)
+            {
+                return TArray<FString>();
+            }
+        }
+        return Ids;
+    }
+
+    FString GetFactoryValue(const TCHAR* Key, const FString& DefaultValue, bool bStopOnSeparator = true)
     {
         FString Value;
-        if (FParse::Value(FCommandLine::Get(), Key, Value))
+        if (FParse::Value(FCommandLine::Get(), Key, Value, bStopOnSeparator))
         {
             return Value;
         }
@@ -29,6 +72,7 @@ namespace
 AFactoryStreamCoordinator::AFactoryStreamCoordinator()
 {
     PrimaryActorTick.bCanEverTick = true;
+    WaitStarted = FPlatformTime::Seconds();
 }
 
 void AFactoryStreamCoordinator::Tick(float DeltaSeconds)
@@ -44,6 +88,11 @@ void AFactoryStreamCoordinator::Tick(float DeltaSeconds)
     }
     if (!IPixelStreaming2Module::Get().IsReady())
     {
+        if (FPlatformTime::Seconds() - WaitStarted > 30.0)
+        {
+            bAttempted = true;
+            UE_LOG(LogTemp, Error, TEXT("[FactoryMultiStream] PixelStreaming2 did not become ready within 30s; no streams created"));
+        }
         return;
     }
     bAttempted = true;
@@ -63,6 +112,12 @@ void AFactoryStreamCoordinator::StartSessions()
     }
 
     const int32 StreamCount = FMath::Clamp(GetFactoryInt(TEXT("FactoryStreams="), 3), 1, 8);
+    TArray<FString> StreamIds = ParseStreamIds(GetFactoryValue(TEXT("FactoryStreamIds="), TEXT(""), false), StreamCount);
+    if (StreamIds.IsEmpty())
+    {
+        UE_LOG(LogTemp, Error, TEXT("[FactoryMultiStream] invalid or missing -FactoryStreamIds; expected %d unique ids"), StreamCount);
+        return;
+    }
     const int32 Width = FMath::Clamp(GetFactoryInt(TEXT("FactoryResX="), 1280), 320, 3840);
     const int32 Height = FMath::Clamp(GetFactoryInt(TEXT("FactoryResY="), 720), 240, 2160);
     const int32 Fps = FMath::Clamp(GetFactoryInt(TEXT("FactoryFps="), 30), 1, 120);
@@ -89,9 +144,9 @@ void AFactoryStreamCoordinator::StartSessions()
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-    for (int32 Index = 0; Index < StreamCount; ++Index)
+    for (int32 Index = 0; Index < StreamIds.Num(); ++Index)
     {
-        const FString StreamId = FString::Printf(TEXT("s%d"), Index + 1);
+        const FString& StreamId = StreamIds[Index];
         const FVector Location = SpawnLocations[Index];
         const FRotator LookAt = (FVector(0.f, 0.f, 300.f) - Location).Rotation();
 

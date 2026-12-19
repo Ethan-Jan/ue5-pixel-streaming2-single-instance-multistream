@@ -15,7 +15,7 @@
 .\scripts\start-instance.ps1 -Streams 2 -Quality Low -ResX 960 -ResY 540 -Fps 24
 ```
 
-集群扩展：把同一份打包产物放到第二台 GPU 机器，用 `-SignallingUrl ws://<中心机IP>:8888` 与不同槽位前缀（在 `Config/sessions.json` 加 `node2-s1` 等）启动另一个实例；中心信令不变。
+集群扩展：把同一份打包产物放到第二台 GPU 机器，用 `-SignallingUrl ws://<中心机IP>:8888` 启动另一个实例；中心信令不变。每个实例必须使用自己的 `Config/sessions.json` 槽位 ID（例如 `node2-s1`），并通过 `-FactoryStreamIds` 传给 UE；`start-instance.ps1` 会自动转发当前配置中的 ID。同一信令服务器上的 StreamId 必须全局唯一，否则后注册的实例会冲突。
 
 停止：`.\scripts\stop-all.ps1`。
 

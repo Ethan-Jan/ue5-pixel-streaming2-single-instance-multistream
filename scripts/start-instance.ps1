@@ -22,6 +22,7 @@ if ($Streams -lt 1 -or $Streams -gt $cfg.streams.Count) {
 if ([string]::IsNullOrWhiteSpace($SignallingUrl)) {
     $SignallingUrl = "ws://127.0.0.1:$([int]$cfg.server.streamerPort)"
 }
+$slotIds = @($cfg.streams | Select-Object -First $Streams | ForEach-Object { $_.id })
 
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
     $exeFile = Join-Path $root 'Build\exe-path.txt'
@@ -46,6 +47,7 @@ $outLog = Join-Path $logs 'instance.out.log'
 $errLog = Join-Path $logs 'instance.err.log'
 $argsList = @(
     "-FactoryStreams=$Streams",
+    "-FactoryStreamIds=$($slotIds -join ',')",
     "-FactorySignallingURL=$SignallingUrl",
     "-FactoryResX=$ResX",
     "-FactoryResY=$ResY",
@@ -60,4 +62,4 @@ $argsList = @(
 $proc = Start-Process -FilePath $ExePath -ArgumentList $argsList -WorkingDirectory (Split-Path -Parent $ExePath) -RedirectStandardOutput $outLog -RedirectStandardError $errLog -WindowStyle Hidden -PassThru
 Set-Content -LiteralPath $pidFile -Value $proc.Id -Encoding ASCII
 Write-Host "Started ONE UE instance (pid $($proc.Id)) with $Streams independent streams -> $SignallingUrl"
-Write-Host "Slots: $(@($cfg.streams | Select-Object -First $Streams | ForEach-Object { $_.id }) -join ', '); quality=$Quality ${ResX}x${ResY}@${Fps}"
+Write-Host "Slots: $($slotIds -join ', '); quality=$Quality ${ResX}x${ResY}@${Fps}"

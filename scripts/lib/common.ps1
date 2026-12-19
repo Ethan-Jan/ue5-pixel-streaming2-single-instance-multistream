@@ -21,6 +21,8 @@ function Find-UE5Root {
     $candidates = @()
     if (-not [string]::IsNullOrWhiteSpace($Override)) { $candidates += $Override }
     if (-not [string]::IsNullOrWhiteSpace($env:UE_ROOT)) { $candidates += $env:UE_ROOT }
+    $candidates += 'C:\Program Files\Epic Games\UE_5.9'
+    $candidates += 'D:\UEReal\UE_5.9'
     $candidates += 'C:\Program Files\Epic Games\UE_5.8'
     foreach ($candidate in $candidates) {
         $uat = Join-Path $candidate 'Engine\Build\BatchFiles\RunUAT.bat'

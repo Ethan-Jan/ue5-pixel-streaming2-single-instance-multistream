@@ -52,5 +52,4 @@ private:
     bool bStreamReady = false;
 
     void MoveCamera(float DeltaSeconds);
-    void PushFrame();
 };

@@ -1,6 +1,6 @@
 {
   "FileVersion": 3,
-  "EngineAssociation": "5.8",
+  "EngineAssociation": "5.9",
   "Category": "",
   "Description": "Factory cloud rendering demo (UE5 Pixel Streaming 2)",
   "Modules": [

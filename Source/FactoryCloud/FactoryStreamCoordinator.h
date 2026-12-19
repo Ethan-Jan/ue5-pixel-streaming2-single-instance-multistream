@@ -22,6 +22,7 @@ private:
     TArray<TObjectPtr<AFactoryStreamActor>> Sessions;
 
     bool bAttempted = false;
+    double WaitStarted = 0.0;
 
     void StartSessions();
 };

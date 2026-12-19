@@ -8,7 +8,7 @@ param(
 
 $root = Get-RepoRoot
 $ue = Find-UE5Root -Override $UERoot
-if (-not $ue) { Fail 'UE 5.8 not found; install it or set UE_ROOT / pass -UERoot' }
+if (-not $ue) { Fail 'UE 5.9 (or 5.8) not found; install it or set UE_ROOT / pass -UERoot' }
 
 $mapFile = Join-Path $root 'Content\Maps\Factory.umap'
 if (-not (Test-Path -LiteralPath $mapFile)) {

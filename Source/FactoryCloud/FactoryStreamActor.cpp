@@ -6,11 +6,8 @@
 #include "IPixelStreaming2Streamer.h"
 #include "IPixelStreaming2VideoProducer.h"
 #include "IPixelStreaming2InputHandler.h"
-#include "PixelCaptureInputFrameRHI.h"
-#include "PixelCaptureFrameMetadata.h"
+#include "PixelStreaming2VideoProducers.h"
 #include "Serialization/MemoryReader.h"
-#include "RHI.h"
-#include "TextureRenderTargetResource.h"
 
 namespace
 {
@@ -70,22 +67,26 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
         return false;
     }
 
-    Producer = Module.CreateVideoProducer();
+    Producer = UE::PixelStreaming2::CreateVideoProducerRenderTarget(RenderTarget);
     if (!Producer.IsValid())
     {
         UE_LOG(LogTemp, Error, TEXT("[FactoryStream %s] CreateVideoProducer failed"), *StreamId);
+        IPixelStreaming2Module::Get().DeleteStreamer(Streamer);
+        Streamer.Reset();
         return false;
     }
 
     Streamer->SetVideoProducer(Producer);
     Streamer->SetStreamFPS(Fps);
     Streamer->SetConnectionURL(InSignallingUrl);
-    Streamer->SetSignallingServerURL(InSignallingUrl);
 
     InputHandler = Streamer->GetInputHandler().Pin();
     if (!InputHandler.IsValid())
     {
         UE_LOG(LogTemp, Error, TEXT("[FactoryStream %s] streamer has no input handler"), *StreamId);
+        IPixelStreaming2Module::Get().DeleteStreamer(Streamer);
+        Producer.Reset();
+        Streamer.Reset();
         return false;
     }
 
@@ -175,20 +176,6 @@ void AFactoryStreamActor::MoveCamera(float DeltaSeconds)
     SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, 0.f));
 }
 
-void AFactoryStreamActor::PushFrame()
-{
-    if (!Producer.IsValid() || !RenderTarget || !RenderTarget->GetRenderTargetResource())
-    {
-        return;
-    }
-    const FTextureRHIRef& Texture = RenderTarget->GetRenderTargetResource()->GetRenderTargetTexture();
-    if (!Texture.IsValid())
-    {
-        return;
-    }
-    Producer->PushFrame(FPixelCaptureInputFrameRHI(Texture, MakeShared<FPixelCaptureUserData>()));
-}
-
 void AFactoryStreamActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -197,19 +184,25 @@ void AFactoryStreamActor::Tick(float DeltaSeconds)
         return;
     }
     MoveCamera(DeltaSeconds);
-    PushFrame();
 }
 
 void AFactoryStreamActor::Destroyed()
 {
+    bStreamReady = false;
+    PressedKeys.Empty();
+
     if (Streamer.IsValid())
     {
         Streamer->StopStreaming();
+        IPixelStreaming2Module& Module = IPixelStreaming2Module::Get();
+        if (Module.FindStreamer(StreamId) == Streamer)
+        {
+            Module.DeleteStreamer(Streamer);
+        }
     }
+
     InputHandler.Reset();
     Producer.Reset();
     Streamer.Reset();
-    PressedKeys.Empty();
-    bStreamReady = false;
     Super::Destroyed();
 }
