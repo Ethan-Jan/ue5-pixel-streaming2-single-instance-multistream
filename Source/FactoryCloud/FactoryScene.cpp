@@ -46,6 +46,24 @@ AFactorySceneActor::AFactorySceneActor()
 void AFactorySceneActor::BeginPlay()
 {
     Super::BeginPlay();
+    BuildScene();
+}
+
+void AFactorySceneActor::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+#if WITH_EDITOR
+    BuildScene();
+#endif
+}
+
+void AFactorySceneActor::BuildScene()
+{
+    if (bSceneBuilt)
+    {
+        return;
+    }
+    bSceneBuilt = true;
 
     // Ground and crossing roads.
     AddShape(CubeMesh, FVector(0.f, 0.f, -0.1f), FVector(120.f, 80.f, 0.2f), GroundColor);
@@ -103,6 +121,7 @@ void AFactorySceneActor::Tick(float DeltaSeconds)
 UStaticMeshComponent* AFactorySceneActor::AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color)
 {
     UStaticMeshComponent* Shape = NewObject<UStaticMeshComponent>(this);
+    Shape->SetFlags(RF_Transient);
     Shape->SetMobility(EComponentMobility::Movable);
     Shape->SetupAttachment(SceneRoot);
     if (Mesh)

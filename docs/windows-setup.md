@@ -41,11 +41,17 @@ cd UE5-project
 
 停止：`.\scripts\stop-all.ps1`。
 
-## M3 创建空关卡并打包
+## M3 打开工程并打包
 
 1. 双击 `FactoryCloud.uproject` 打开 UE 5.9 编辑器（首次会提示编译 C++ 模块，同意编译；若提示 PixelStreaming2 插件缺失，把报错贴回）。
-2. File → New Level → **Empty Level**，保存为 `Content/Maps/Factory`（生成 `Content/Maps/Factory.umap`，已在 .gitignore 忽略）。
-3. 关闭编辑器，打包：
+2. `Content/Maps/Factory.umap` 已随仓库提供，编辑器启动后会直接载入该关卡；其中放置的 `AFactorySceneActor` 与两盏方向光让编辑器视口在点击 Play 前也能看到厂区预览。
+3. 如需重建预览地图，在 C++ 模块编译成功后执行：
+
+```bash
+"D:\UEReal\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" FactoryCloud.uproject -run=pythonscript -script=scripts/create-factory-map.py
+```
+
+4. 关闭编辑器，打包：
 
 ```powershell
 .\scripts\package.ps1 -Config Shipping

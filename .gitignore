@@ -16,8 +16,5 @@ DerivedDataCache/
 *.sln
 *.VC.db
 
-# User-generated empty level (created on Windows, see docs/windows-setup.md)
-Content/Maps/*.umap
-
 # Test/editor leftovers
 .DS_Store

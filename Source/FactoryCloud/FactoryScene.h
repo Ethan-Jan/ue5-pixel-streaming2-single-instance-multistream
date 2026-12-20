@@ -18,7 +18,10 @@ public:
     AFactorySceneActor();
 
     virtual void BeginPlay() override;
+    virtual void OnConstruction(const FTransform& Transform) override;
     virtual void Tick(float DeltaSeconds) override;
+
+    void BuildScene();
 
 private:
     UPROPERTY()
@@ -42,6 +45,7 @@ private:
     TArray<float> SpinSpeeds;
     TArray<FVector> SlideOrigins;
     TArray<float> SlidePhases;
+    bool bSceneBuilt = false;
 
     UStaticMeshComponent* AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
     void AddBuilding(const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
