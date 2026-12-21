@@ -10,7 +10,7 @@
 `package.json`、`Config/sessions.json`、`web/app.js`、`web/index.html`、`tests/app.test.mjs`、`tests/protocol.test.mjs`、`tests/index.js`。`node --test tests/` PASS。
 
 ## Task 2（已完成）UE 工程骨架
-`FactoryCloud.uproject`（`PixelStreaming2` 插件）、Target/Build.cs、`Config/DefaultEngine.ini`、`Config/DefaultGame.ini`、`Content/Maps/.gitkeep`。
+`PS2MultiStream.uproject`（`PixelStreaming2` 插件）、Target/Build.cs、`Config/DefaultEngine.ini`、`Config/DefaultGame.ini`、`Content/Maps/.gitkeep`。
 
 ## Task 3（已完成）单实例多路 C++
 - `FactoryStreamActor.h/.cpp`：一路工位（RT、SceneCapture、streamer、producer、输入 handler、Tick 推帧与相机移动）。

@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Category": "",
-  "Description": "Factory cloud rendering demo (UE5 Pixel Streaming 2)",
+  "Description": "Template: one UE5 instance renders multiple independent Pixel Streaming 2 video streams",
   "Modules": [
     {
       "Name": "FactoryCloud",

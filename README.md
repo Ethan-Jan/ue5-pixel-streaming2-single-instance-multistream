@@ -1,24 +1,54 @@
-# UE5 数字厂区云渲染
+# UE5 Pixel Streaming 2 — Single-Instance Multi-Stream Template
 
-**一个 UE 5.9 实例**（也兼容 5.8）用官方 Pixel Streaming 2 公共 API 提供多路独立视角与独立操作（每路一个 SceneCapture + VideoProducer + Streamer）。目标 2–3 路，内网浏览器接入，官方信令/前端零改动；平台外围为最小闭环（无登录/排队/后台）。厂区 World 共享，相机/操作每路独立。浏览器链接使用的 StreamId 来自 `Config/sessions.json`，由 `scripts/start-instance.ps1` 通过 `-FactoryStreamIds` 传给 UE；UE 不再自行生成 ID。
+**一个 UE 5.9 进程渲染多路独立视频流**的最小模版（也兼容 5.8）：每个浏览器工位有独立的 `SceneCapture → RenderTarget → VideoProducer → Streamer` 与独立键鼠输入，共享同一个厂区 World。用官方 Pixel Streaming 2 公共 API 实现，**零 fork、官方信令/前端零改动**。
+
+Keywords: Unreal Engine 5, UE5, Pixel Streaming 2, PS2, single instance, one process, multi-stream, multiple independent streams, independent views, WebRTC, H.264, template, cloud rendering, digital factory.
+
+## 它演示什么
+
+官方 Pixel Streaming 的定位是 1 application per player，SFU / Multiple Player Endpoints 则是「一路画面、多人观看」。本模版演示第三条路：在**单个进程内**用 `CreateStreamer`、`CreateVideoProducerRenderTarget`、每路 `RegisterMessageHandler` 建 N 路独立视角，既不为每个用户再起一个 UE 实例，也不是「主角 + 观众」。厂区资产与动画只加载一份，相机与输入按 StreamId 隔离。
+
+入口页 `?StreamerId=sN` 的槽位由 `Config/sessions.json` 提供，经 `scripts/start-instance.ps1` 的 `-FactoryStreamIds` 传给 UE（UE 不自行生成 ID）。平台外围是最小闭环：无登录、无排队、无后台。
+
+## 实测结果
+
+2026-12-19 · Windows / UE 5.9 / RTX 5060 Laptop 8G：单进程稳定 **3 路 1280×720@30 Medium**，显存约 2.7–3.4 GB / 8151 MiB、GPU 49–67%；三路画面、输入隔离与重连证据见 `docs/acceptance.md`。
+
+## 快速开始（Windows，PowerShell 5.1）
+
+```powershell
+.\scripts\check-env.ps1        # M1 环境
+.\scripts\setup-infra.ps1      # M2 官方 UE5.8 分支基础设施
+.\scripts\start-server.ps1     # 信令 + 入口页，http://localhost:8080/
+.\scripts\package.ps1 -Config Shipping   # M3 打包
+.\scripts\start-instance.ps1 -Streams 3  # 一个 UE 进程、3 路独立流
+```
+
+详细步骤：`docs/windows-setup.md`（M1–M3）、`docs/run-and-troubleshoot.md`（M4–M5）、`docs/acceptance.md`（验收与标定）。
+
+## 工程名与模块名
+
+工程文件为 `PS2MultiStream.uproject`；C++ 模块与打包产物仍叫 `FactoryCloud`（`Source/FactoryCloud/`、`FactoryCloud.exe`）。原因：`Content/Maps/Factory.umap` 以长度前缀形式内嵌 `/Script/FactoryCloud`，改模块名必须先在 Windows 用 `scripts/create-factory-map.py` 重建地图；为保持仓库开箱即用，模版保留该模块名。
+
+## 仓库结构
+
+- `PS2MultiStream.uproject` / `Source/` / `Config/`：纯 C++ UE 5.9 工程（共享厂区场景、单实例多路会话、画质参数）
+- `scripts/`：环境检查、官方基础设施安装、打包、信令与单实例启停
+- `web/` + `Config/sessions.json`：极简入口页与工位槽位配置
+- `Content/Maps/Factory.umap`：编辑器预览关卡
+- `third_party/`、`Build/`、`logs/`：本机生成，不入库
+
+## 开发机（macOS）测试
+
+```bash
+node --test tests/
+```
 
 ## 文档
 
 - 设计文档：`docs/superpowers/specs/2026-12-16-ue5-cloud-rendering-design.md`
 - 实现计划：`docs/superpowers/plans/2026-12-16-ue5-cloud-rendering.md`
-- Windows 搭建（M1–M3）：`docs/windows-setup.md`
-- 运行与排障（M4–M5）：`docs/run-and-troubleshoot.md`
-- 验收与标定：`docs/acceptance.md`
 
-## 仓库结构
+## License
 
-- `FactoryCloud.uproject` / `Source/` / `Config/`：纯 C++ UE 5.9 工程（共享厂区场景、单实例多路会话、画质参数）
-- `scripts/`：环境检查、基础设施安装、打包、信令与单实例启停
-- `web/` + `Config/sessions.json`：极简入口页与工位槽位配置
-- `third_party/`、`Build/`、`logs/`：本机生成，不入库
-
-## macOS 侧测试
-
-```bash
-node --test tests/
-```
+MIT（见 `LICENSE`）。

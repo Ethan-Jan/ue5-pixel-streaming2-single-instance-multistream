@@ -15,7 +15,7 @@ if (-not (Test-Path -LiteralPath $mapFile)) {
     Fail 'Content\Maps\Factory.umap missing. In UE Editor create an Empty Level and save it as Content/Maps/Factory (see docs/windows-setup.md).'
 }
 
-$project = Join-Path $root 'FactoryCloud.uproject'
+$project = Join-Path $root 'PS2MultiStream.uproject'
 $outDir = Join-Path $root 'Build'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $uat = Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat'

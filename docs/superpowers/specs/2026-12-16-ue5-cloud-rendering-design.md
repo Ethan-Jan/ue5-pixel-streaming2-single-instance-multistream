@@ -65,7 +65,7 @@ flowchart LR
 
 ## 4. 模块设计
 
-### 4.1 UE 工程（`FactoryCloud.uproject`，纯 C++，模块 `FactoryCloud`）
+### 4.1 UE 工程（`PS2MultiStream.uproject`，纯 C++，模块 `FactoryCloud`）
 
 - 启用 `PixelStreaming2` 插件；`FactoryCloud.Build.cs` 依赖 `PixelStreaming2`/`PixelStreaming2Core`/`PixelStreaming2Input`/`PixelCapture`/`RHI`/`RenderCore`/`Slate*` 等。
 - 配置：`Config/DefaultEngine.ini` 默认地图 `/Game/Maps/Factory`、GameMode `/Script/FactoryCloud.FactoryGameMode`、关 VSync；`Config/DefaultGame.ini` cook `/Game/Maps/Factory` + `/Engine/BasicShapes`。
