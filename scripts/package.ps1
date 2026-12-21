@@ -10,7 +10,7 @@ param(
 
 $root = Get-RepoRoot
 $ue = Find-UE5Root -Override $UERoot
-if (-not $ue) { Fail 'UE 5.9 (or 5.8) not found; install it or set UE_ROOT / pass -UERoot' }
+if (-not $ue) { Fail 'UE 5.9 (or 5.8) not found via Epic Launcher registry; set UE_ROOT or pass -UERoot' }
 
 # 预览关卡必须存在：其中放置了场景 Actor 与两盏方向光。
 $mapFile = Join-Path $root 'Content\Maps\Factory.umap'

@@ -17,7 +17,7 @@ function Report {
 
 # 引擎与 PixelStreaming2 插件是否就位。
 $ue = Find-UE5Root
-if ($ue) { $ueDetail = $ue } else { $ueDetail = 'not found; install UE 5.9 or set UE_ROOT' }
+if ($ue) { $ueDetail = $ue } else { $ueDetail = 'not found; install UE 5.9 via Epic Launcher or set UE_ROOT' }
 Report 'UE 5.9 (or 5.8)' ($null -ne $ue) $ueDetail
 if ($ue) {
     $uat = Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat'

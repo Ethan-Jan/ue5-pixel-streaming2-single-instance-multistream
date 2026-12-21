@@ -6,7 +6,7 @@
 ## 前置条件
 
 - Windows 10/11 64 位，较新 NVIDIA 驱动，SSD 预留 ≥150GB（建议 200GB）。
-- Epic Games Launcher 已安装 **Unreal Engine 5.9**（也兼容 5.8；脚本会检测默认安装路径，其他路径设置环境变量 `UE_ROOT` 或向 `package.ps1` 传 `-UERoot`）。
+- Epic Games Launcher 已安装 **Unreal Engine 5.9**（也兼容 5.8）。脚本从 Epic Launcher 写入的注册表登记项读取安装目录，不含任何写死的盘符路径；源码编译版本或非标准位置请设置环境变量 `UE_ROOT`，或向 `package.ps1` 传 `-UERoot`。
 - Visual Studio 2022 必须安装 **Windows 11 SDK 10.0.22621.0**；UE 5.9 编译缺少该 SDK 会在 UnrealBuildTool 阶段失败。
 - Visual Studio 2022，勾选“使用 C++ 的游戏开发”工作负载。
 - Git；内网可访问 Epic 与 GitHub。Node.js 无需预装（官方脚本自动下载便携 Node v22.14.0）。
@@ -47,9 +47,12 @@ cd ue5-pixel-streaming2-single-instance-multistream
 2. `Content/Maps/Factory.umap` 已随仓库提供，编辑器启动后会直接载入该关卡；其中放置的 `AFactorySceneActor` 与两盏方向光让编辑器视口在点击 Play 前也能看到厂区预览。
 3. 如需重建预览地图，在 C++ 模块编译成功后执行：
 
-```bash
-"D:\UEReal\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" PS2MultiStream.uproject -run=pythonscript -script=scripts/create-factory-map.py
+```powershell
+# 用 UE_ROOT（或注册表自动定位到的引擎目录）拼出 UnrealEditor-Cmd.exe 路径。
+$editorCmd = Join-Path $env:UE_ROOT 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+& $editorCmd PS2MultiStream.uproject -run=pythonscript -script=scripts/create-factory-map.py
 ```
+（若未设置 `UE_ROOT`，把 `$env:UE_ROOT` 换成实际的引擎安装目录即可。）
 
 4. 关闭编辑器，打包：
 

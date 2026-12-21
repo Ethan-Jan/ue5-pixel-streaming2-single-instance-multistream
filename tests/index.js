@@ -2,3 +2,4 @@
 import './app.test.mjs';
 import './protocol.test.mjs';
 import './startup-args.test.mjs';
+import './ue-root.test.mjs';
