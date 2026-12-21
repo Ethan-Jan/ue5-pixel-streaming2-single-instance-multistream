@@ -1,7 +1,7 @@
 # UE5 数字厂区云渲染设计（单 UE 实例多路独立流）
 
 **日期**：2026-12-16（同日修订：架构由「每用户一个 UE 实例」改为「单 UE 实例多路独立流」）
-**状态**：已批准，实现中
+**状态**：已批准；已实现，并在 Windows / UE 5.9 完成 M1–M5 实测（2026-12-19）
 
 ## 1. 背景与目标
 
@@ -15,12 +15,12 @@
 
 ## 2. 方案选择
 
-**选定：项目内 C++ 模块 + UE 5.8 Pixel Streaming 2 公共 API 多 Streamer，零 fork。**
+**选定：项目内 C++ 模块 + Pixel Streaming 2 公共 API 多 Streamer，零 fork。工程为 UE 5.9（API 按 5.8 官方文档核对，官方基础设施用 UE5.8 分支）。**
 
-关键官方 API（UE 5.8 文档核对；详见 `ue5-ps2-single-instance-multistream-api` 技能）：
-- `IPixelStreaming2Module`：`Get()`、`OnReady()`、`IsReady()`、`CreateStreamer(StreamerId, TOptional<FString>)`、`DeleteStreamer`、`CreateVideoProducer()`、`GetDefaultStreamerID()`、`GetDefaultConnectionURL()`。
-- `IPixelStreaming2Streamer`：`SetVideoProducer`、`GetInputHandler`、`SetConnectionURL`、`SetSignallingServerURL`、`SetStreamFPS`、`StartStreaming`、`StopStreaming`。
-- `IPixelStreaming2VideoProducer::PushFrame(const IPixelCaptureInputFrame&)`；`FPixelCaptureInputFrameRHI(FTextureRHIRef, TSharedPtr<FPixelCaptureUserData>)`。
+实际使用的官方 API（详见 `ue5-ps2-single-instance-multistream-api` 技能）：
+- `IPixelStreaming2Module`：`Get()`、`IsReady()`、`GetStreamerIds()`、`DeleteStreamer`、`CreateStreamer(StreamerId, TOptional<FString>)`、`FindStreamer`、`GetDefaultConnectionURL()`。
+- `IPixelStreaming2Streamer`：`SetVideoProducer`、`GetInputHandler`、`SetConnectionURL`、`SetStreamFPS`、`StartStreaming`、`StopStreaming`。
+- `UE::PixelStreaming2::CreateVideoProducerRenderTarget(RenderTarget)`（`PixelStreaming2VideoProducers.h`）：把 RenderTarget 直接绑定为视频源，编码帧由该 producer 自行供给；初版设计中的 `IPixelStreaming2VideoProducer::PushFrame` + `FPixelCaptureInputFrameRHI` 未使用。
 - `IPixelStreaming2InputHandler::RegisterMessageHandler(MessageType, MessageHandlerFn)`；`MessageHandlerFn = TFunction<void(FString, FMemoryReader)>`。
 
 **否决方案**：
@@ -32,7 +32,7 @@
 
 ```mermaid
 flowchart LR
-  subgraph UE["一个 UE 5.8 打包进程"]
+  subgraph UE["一个 UE 5.9 打包进程"]
     W["共享厂区 World<br/>厂房/道路/设备/传送带动画"]
     S1["s1: SceneCapture + RT + VideoProducer + Streamer"]
     S2["s2: SceneCapture + RT + VideoProducer + Streamer"]
@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 - 一个 UE 进程以 s1/s2/s3 三个不同 StreamId 连接同一信令端口；官方前端 `?StreamerId=<id>` 各订阅一路。官方 `PixelStreamingInfrastructure` 源码零改动。
-- 每帧把各路 `USceneCaptureComponent2D` 的 `UTextureRenderTarget2D` RHI 纹理经 `FPixelCaptureInputFrameRHI` 推给各自的 `IPixelStreaming2VideoProducer`，由 PS2 编码管线做 H.264 编码与 WebRTC 发送。
+- 每路 `USceneCaptureComponent2D`（`SCS_FinalColorLDR`、`bCaptureEveryFrame=true`）把画面写进该路独立的 `UTextureRenderTarget2D`；`CreateVideoProducerRenderTarget` 把 RT 绑定到该路 streamer，由 PS2 管线做 H.264 编码与 WebRTC 发送，`SetStreamFPS` 控制帧率上限。
 - 每路 streamer 的默认 `IPixelStreaming2InputHandler` 注册自定义 handler，覆盖 KeyDown/KeyUp/MouseMove 等消息，把该浏览器的输入只路由到该路相机；其余键鼠消息注册空 handler 以免落到本地 viewport。
 
 ### 官方前端输入协议（本地官方 UE5.8 分支源码核对）
@@ -69,11 +69,11 @@ flowchart LR
 
 - 启用 `PixelStreaming2` 插件；`FactoryCloud.Build.cs` 依赖 `PixelStreaming2`/`PixelStreaming2Core`/`PixelStreaming2Input`/`PixelCapture`/`RHI`/`RenderCore`/`Slate*` 等。
 - 配置：`Config/DefaultEngine.ini` 默认地图 `/Game/Maps/Factory`、GameMode `/Script/FactoryCloud.FactoryGameMode`、关 VSync；`Config/DefaultGame.ini` cook `/Game/Maps/Factory` + `/Engine/BasicShapes`。
-- `Content/Maps/Factory.umap` 由用户在 Windows 编辑器手动保存空关卡并忽略入库；仓库不含二进制资产。
+- `Content/Maps/Factory.umap` 已入库，由 `scripts/create-factory-map.py`（`UnrealEditor-Cmd -run=pythonscript`）生成：放置 `AFactorySceneActor` 与两盏平行光后保存关卡。`AFactorySceneActor::OnConstruction` 在 `WITH_EDITOR` 下调用 `BuildScene()`，因此编辑器里 Play 前即可看到厂区。
 - `AFactorySceneActor`：程序化生成共享厂区（地面、十字道路、5 栋厂房、3 储罐、6 台带旋转顶部设备、2 条带滑动托盘的传送带），用 `UMaterialInstanceDynamic` 做颜色区分；Tick 驱动旋转/往复动画，所有工位看到同一状态。
 - `AFactoryGameMode`：StartPlay 应用画质/帧率参数（`FactoryQuality`、`FactoryFps`），生成场景、协调器与两盏动态平行光；本地 pawn 不产出画面。
-- `AFactoryStreamCoordinator`：Tick 轮询 `FModuleManager::IsModuleLoaded("PixelStreaming2")` 与 `IPixelStreaming2Module::IsReady()`；就绪后删除自带默认 streamer，按 `-FactoryStreams=N` 创建 N 个 `AFactoryStreamActor`，各给不同出生点/朝向，参数 `-FactorySignallingURL`、`-FactoryResX/-FactoryResY`、`-FactoryFps`。
-- `AFactoryStreamActor`：一路工位。创建 RT、`USceneCaptureComponent2D`、PS2 streamer 与 video producer，注册输入 handler；Tick 移动相机并 `PushFrame`；Destroyed 时 `StopStreaming`。
+- `AFactoryStreamCoordinator`：Tick 轮询 `FModuleManager::IsModuleLoaded("PixelStreaming2")` 与 `IPixelStreaming2Module::IsReady()`（30 秒未就绪报错）；就绪后枚举 `GetStreamerIds()` 删除启动自带 streamer，按 `-FactoryStreams=N`（Clamp 1–8）与 `-FactoryStreamIds=s1,s2,s3`（数量/唯一性/字符校验）创建 N 个 `AFactoryStreamActor`，各给不同出生点/朝向，参数 `-FactorySignallingURL`（缺省 `GetDefaultConnectionURL()`）、`-FactoryResX/-FactoryResY`、`-FactoryFps`。
+- `AFactoryStreamActor`：一路工位。创建 RT、`USceneCaptureComponent2D`、`CreateStreamer`、`CreateVideoProducerRenderTarget`，注册输入 handler（KeyDown/KeyUp/MouseMove 覆盖，其余空 handler）；Tick 只做 `MoveCamera`；Destroyed 时 `StopStreaming` 并 `DeleteStreamer`。
 
 ### 4.2 信令与前端
 
@@ -93,21 +93,22 @@ flowchart LR
 ## 5. 错误处理
 
 - 脚本失败即停，打印 `ERROR: ...` 并非零退出，不静默重试。
-- UE 侧：PS2 模块未就绪则等待；`CreateStreamer`/`CreateVideoProducer`/输入 handler 缺失时 `UE_LOG(Error)` 明确指明 StreamId。
+- UE 侧：PS2 模块未就绪则等待（30 秒超时报错）；`CreateStreamer`/`CreateVideoProducerRenderTarget`/输入 handler 缺失时 `UE_LOG(Error)` 明确指明 StreamId，并回收已创建的 streamer/producer。
 - 信令/播放器：无对应 streamer 时官方前端显示等待（本机 macOS 已实测 `WAITING FOR S1 TO BECOME AVAILABLE.`）；排障表列出日志位置与常见原因。
 - 资源不足：降 `-Quality Low` / 减小 `-ResX/-ResY/-Fps` / 减少 `-Streams`；`docs/acceptance.md` 记录标定数据决定是否扩 GPU 节点。
 
 ## 6. 验收
 
 - M1 `check-env.ps1` 全 PASS；M2 信令 + 前端内网可访问（macOS 已等效验证）；M3 UE 编译打包成功；M4 单进程 3 路：**3 个浏览器各自视角、各自操作互不影响；共享场景动画所有工位可见；播放器统计 1280×720/30fps/H.264；刷新可重连**；M5 显存/内存/GPU 利用率标定。
-- macOS 侧可验证：`node --test tests/`（入口页逻辑 + 官方输入协议字节布局一致性）、脚本/配置静态检查、官方信令/前端链路（已实测）。**C++ 编译与真机推流只能在 Windows 验证**，不声称已编译通过。
+- 以上 M1–M5 已于 2026-12-19 在 Windows / UE 5.9 / RTX 5060 Laptop 8G 实测通过，证据与资源数据见 `docs/acceptance.md`（3 路 1280×720@30 Medium 稳定，显存约 2.7–3.4 GB / 8151 MiB，GPU 49–67%）。
+- macOS 侧可验证：`node --test tests/`（入口页逻辑 + 官方输入协议字节布局 + 启动参数）、脚本/配置静态检查、官方信令/前端链路（已实测）。macOS 未安装 UE，C++ 编译与真机推流在 Windows 完成。
 
 ## 7. 风险与缓解
 
 | 风险 | 缓解 |
 |---|---|
-| PS2 公共 API 在 Windows 安装版引擎中的头文件/签名差异 | 全部 API 已按 5.8 官方文档核对；Windows 首次编译报错贴回后收敛 |
-| 消费级 N 卡 NVENC 并发编码会话约 8 路上限 | 目标 2–3 路；超出后自动转软编码或加 GPU 节点 |
+| PS2 公共 API 在 Windows 安装版引擎中的头文件/签名差异 | API 按 5.8 官方文档核对，并在 UE 5.9 / Windows 安装版引擎完成编译与 M4 实测；`3f59b34` 已按实际签名加固 |
+| 消费级 N 卡 NVENC 并发编码会话约 8 路上限 | 目标 2–3 路，M5 实测 3 路稳定；更高路数未测试，按 `docs/run-and-troubleshoot.md` 的集群扩展方式增加 GPU 节点/实例 |
 | 共享 World 下业务状态互相影响 | 这是本方案语义（用户选 A：共享厂区世界），文档明确写清 |
 | 一个进程崩溃影响所有工位 | 已知故障域；后续按需引入监督进程，不在本期最小闭环范围 |
-| macOS 27 未安装 UE，无法编译验证 | Windows 手动 M1–M5 + 日志回传修错循环 |
+| macOS 27 未安装 UE，无法编译验证 | Windows 手动 M1–M5 + 日志回传修错循环；已完成并留证于 `docs/acceptance.md` |
