@@ -10,6 +10,23 @@ Keywords: Unreal Engine 5, UE5, Pixel Streaming 2, PS2, single instance, one pro
 
 入口页 `?StreamerId=sN` 的槽位由 `Config/sessions.json` 提供，经 `scripts/start-instance.ps1` 的 `-FactoryStreamIds` 传给 UE（UE 不自行生成 ID）。平台外围是最小闭环：无登录、无排队、无后台。
 
+## 官方原生支持 vs 开箱默认
+
+容易混淆的一点：**多 Streamer 是 PS2 公开、有文档的原生 API；「多路各自能控制单实例」不是开箱默认行为。**
+
+[`IPixelStreaming2Module`（5.9 官方文档）](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Plugins/PixelStreaming2/IPixelStreaming2Module?application_version=5.9) 提供了 `CreateStreamer(StreamerId, Type)`、`GetStreamerIds()`、`FindStreamer`、`DeleteStreamer`、`ForEachStreamer`，`StartStreaming()` 的说明即 "Starts streaming on all streamers"；另有 `IPixelStreaming2StreamerFactory` 用于按标识创建自定义 streamer。模块以 `TWeakPtr` 保存 streamer，**生命周期由调用方持有**——Epic 论坛 [Add streamer in PixelStreaming2](https://forums.unrealengine.com/t/add-streamer-in-pixel-streaming2/2596458) 的实测结论就是「streamer 不能是局部变量」。本模版在 `Source/FactoryCloud/FactoryStreamActor.h` 用 Actor 成员的 `TSharedPtr` 持有它。
+
+但**默认只建一个 `DefaultStreamer`**，视频源是主 viewport，输入映射到本地 PlayerController；官方口径是 1 application per player，多玩家连同一实例指的是共享同一画面/控制，没有「按 streamer 把键鼠隔离到不同相机」的现成模型。
+
+| 官方默认给的 | 本模版补上的 |
+|---|---|
+| 1 个 `DefaultStreamer` + 主 viewport 视频源 | `FactoryStreamCoordinator.cpp` 删默认 streamer，按 `-FactoryStreamIds` 建 N 个并长期持有 |
+| `CreateStreamer` / `SetVideoProducer` 等原语 | `FactoryStreamActor.cpp` 的 `SetupStream`：每路 `SceneCapture` → RT → `CreateVideoProducerRenderTarget` → `SetVideoProducer` → `SetStreamFPS` → `StartStreaming` |
+| 默认 InputHandler → 本地 viewport | `FactoryStreamActor.cpp` 覆盖 `RegisterMessageHandler`，按官方小端协议解包，只驱动本路 Yaw/Pitch/PressedKeys，其余消息吞掉 |
+| 无 | 参数校验、8 个出生点、30s 就绪超时、`Destroyed()` 清理、槽位配置与 `?StreamerId=` 入口页 |
+
+因此不需要二开插件：改动全部在自己的工程模块里，官方插件、wilbur 信令与前端播放器保持原版。
+
 ## 实测结果
 
 2026-12-19 · Windows / UE 5.9 / RTX 5060 Laptop 8G：单进程稳定 **3 路 1280×720@30 Medium**，显存约 2.7–3.4 GB / 8151 MiB、GPU 49–67%；三路画面、输入隔离与重连证据见 `docs/acceptance.md`。
