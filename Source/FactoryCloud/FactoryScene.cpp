@@ -1,3 +1,5 @@
+// 厂区场景实现：全部用引擎自带基础几何体（Cube/Cylinder）程序化搭建，不依赖美术资产。
+// 场景只有一份，N 路 streamer 通过各自的 SceneCapture 观察同一个 World。
 #include "FactoryScene.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -7,6 +9,7 @@
 
 namespace
 {
+    // 尺寸参数以米为单位，AddShape 内统一乘 MetersToCm 转成 UE 的厘米。
     constexpr float MetersToCm = 100.f;
 
     const FLinearColor GroundColor(0.09f, 0.11f, 0.13f);
@@ -19,6 +22,7 @@ namespace
     const FLinearColor TankColor(0.72f, 0.74f, 0.76f);
 }
 
+// 构造函数加载引擎自带网格与基础材质，供 BuildScene 复用。
 AFactorySceneActor::AFactorySceneActor()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -49,6 +53,7 @@ void AFactorySceneActor::BeginPlay()
     BuildScene();
 }
 
+// 编辑器里放置/加载 Actor 时即构建场景，使 Play 前就能在视口看到厂区。
 void AFactorySceneActor::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
@@ -57,6 +62,7 @@ void AFactorySceneActor::OnConstruction(const FTransform& Transform)
 #endif
 }
 
+// 只构建一次；地面、道路、厂房、储罐、设备与传送带按固定布局生成。
 void AFactorySceneActor::BuildScene()
 {
     if (bSceneBuilt)
@@ -65,24 +71,24 @@ void AFactorySceneActor::BuildScene()
     }
     bSceneBuilt = true;
 
-    // Ground and crossing roads.
+    // 地面与十字道路。
     AddShape(CubeMesh, FVector(0.f, 0.f, -0.1f), FVector(120.f, 80.f, 0.2f), GroundColor);
     AddShape(CubeMesh, FVector(0.f, 0.f, 0.02f), FVector(120.f, 6.f, 0.04f), RoadColor);
     AddShape(CubeMesh, FVector(0.f, 0.f, 0.02f), FVector(6.f, 80.f, 0.04f), RoadColor);
 
-    // Factory halls.
+    // 五栋厂房体块。
     AddBuilding(FVector(-38.f, -22.f, 5.f), FVector(26.f, 16.f, 10.f), HallColor);
     AddBuilding(FVector(-38.f, 22.f, 4.f), FVector(26.f, 14.f, 8.f), HallColorAlt);
     AddBuilding(FVector(32.f, -24.f, 4.5f), FVector(22.f, 16.f, 9.f), HallColorAlt);
     AddBuilding(FVector(34.f, 24.f, 3.5f), FVector(20.f, 12.f, 7.f), HallColor);
     AddBuilding(FVector(0.f, 36.f, 3.f), FVector(14.f, 8.f, 6.f), HallColor);
 
-    // Storage tanks.
+    // 三个储罐。
     AddShape(CylinderMesh, FVector(-12.f, -30.f, 3.f), FVector(6.f, 6.f, 6.f), TankColor);
     AddShape(CylinderMesh, FVector(-2.f, -30.f, 3.f), FVector(6.f, 6.f, 6.f), TankColor);
     AddShape(CylinderMesh, FVector(8.f, -30.f, 3.f), FVector(6.f, 6.f, 6.f), TankColor);
 
-    // Machines with rotating tops: shared world state, visible to every session.
+    // 六台带旋转顶部的设备：属于共享世界状态，所有工位看到同一动画。
     AddMachine(FVector(-14.f, -12.f, 0.f), 90.f, MachineColor);
     AddMachine(FVector(-14.f, -6.f, 0.f), -120.f, MachineColorAlt);
     AddMachine(FVector(-14.f, 12.f, 0.f), 60.f, MachineColor);
@@ -90,11 +96,12 @@ void AFactorySceneActor::BuildScene()
     AddMachine(FVector(14.f, -6.f, 0.f), 110.f, MachineColor);
     AddMachine(FVector(14.f, 12.f, 0.f), -95.f, MachineColorAlt);
 
-    // Two conveyor lines with sliding pallets.
+    // 两条传送带，各带三个往复滑动的托盘。
     AddConveyor(FVector(-30.f, 0.f, 0.f), ConveyorColor);
     AddConveyor(FVector(30.f, 0.f, 0.f), ConveyorColor);
 }
 
+// 逐帧驱动旋转与滑动动画；因为共享 World，所有 streamer 采集到的状态一致。
 void AFactorySceneActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -118,6 +125,7 @@ void AFactorySceneActor::Tick(float DeltaSeconds)
     }
 }
 
+// 创建一个可移动的静态网格体，并用动态材质实例着色（不修改共享母材质）。
 UStaticMeshComponent* AFactorySceneActor::AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color)
 {
     UStaticMeshComponent* Shape = NewObject<UStaticMeshComponent>(this);
@@ -146,10 +154,11 @@ UStaticMeshComponent* AFactorySceneActor::AddShape(UStaticMesh* Mesh, const FVec
 void AFactorySceneActor::AddBuilding(const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color)
 {
     AddShape(CubeMesh, CenterMeters, SizeMeters, Color);
-    // Roof strip makes each hall readable from a distance.
+    // 屋顶条带让远处也能分辨厂房轮廓。
     AddShape(CubeMesh, CenterMeters + FVector(0.f, 0.f, SizeMeters.Z * 0.5f + 0.3f), FVector(SizeMeters.X * 0.9f, SizeMeters.Y * 0.9f, 0.6f), HallColorAlt);
 }
 
+// 设备 = 底座 + 顶部旋转件；旋转件登记到 SpinParts 供 Tick 驱动。
 void AFactorySceneActor::AddMachine(const FVector& BaseMeters, float SpinDegPerSec, const FLinearColor& Color)
 {
     AddShape(CubeMesh, BaseMeters + FVector(0.f, 0.f, 1.f), FVector(2.4f, 2.4f, 2.f), Color);
@@ -158,6 +167,7 @@ void AFactorySceneActor::AddMachine(const FVector& BaseMeters, float SpinDegPerS
     SpinSpeeds.Add(SpinDegPerSec);
 }
 
+// 传送带 = 长条底座 + 三个托盘；托盘登记到 SlideParts 供 Tick 做正弦往复。
 void AFactorySceneActor::AddConveyor(const FVector& BaseMeters, const FLinearColor& Color)
 {
     AddShape(CubeMesh, BaseMeters + FVector(0.f, 0.f, 0.8f), FVector(14.f, 1.6f, 1.6f), Color);

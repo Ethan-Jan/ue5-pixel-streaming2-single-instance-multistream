@@ -44,6 +44,17 @@ Keywords: Unreal Engine 5, UE5, Pixel Streaming 2, PS2, single instance, one pro
 node --test tests/
 ```
 
+## 配置说明
+
+JSON 配置不支持注释（严格 JSON 会被 `jq` 与 PowerShell `ConvertFrom-Json` 直接解析），因此字段含义集中在这里：
+
+- `PS2MultiStream.uproject`：`EngineAssociation` 指定 UE 版本，`Modules` 声明 C++ 模块，`Plugins` 启用官方 `PixelStreaming2`。
+- `Config/sessions.json`：`server.playerPort`（浏览器 HTTP/WS，8080）、`server.streamerPort`（UE 实例连接，8888）；`instance` 给出默认路数/分辨率/帧率；`streams` 是工位槽位（id/name/description），入口页与 `-FactoryStreamIds` 都取自这里。
+- `Config/DefaultEngine.ini`：默认地图、GameMode 与渲染开关；`Config/DefaultGame.ini`：包名与 cook 目录。
+- `package.json`：仅用于 macOS 侧运行 `node --test tests/`。
+
+其余代码与配置（`.cs`/`.cpp`/`.h`/`.ps1`/`.py`/`.js`/`.ini`/`.gitignore`）均带中文注释；`.ps1` 采用带 UTF-8 BOM 的编码，保证 Windows PowerShell 5.1 正确读取中文。
+
 ## 文档
 
 - 设计文档：`docs/superpowers/specs/2026-12-16-ue5-cloud-rendering-design.md`

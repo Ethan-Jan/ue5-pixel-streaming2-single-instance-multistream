@@ -1,3 +1,5 @@
+﻿# 启动官方 wilbur 信令服务器（HTTP + WebSocket），并把本仓库入口页挂到官方 www 目录。
+# 信令只做撮合，不参与渲染与编码；因此不需要 GPU。
 param(
     [int]$PlayerPort = 0,
     [int]$StreamerPort = 0
@@ -16,6 +18,7 @@ $node = Join-Path $sws 'platform_scripts\cmd\node\node.exe'
 $serverJs = Join-Path $sws 'dist\index.js'
 $www = Join-Path $sws 'www'
 
+# 前置校验：便携 Node、信令入口与官方前端播放器必须已由 setup-infra.ps1 生成。
 foreach ($required in @($node, $serverJs, (Join-Path $www 'player.html'))) {
     if (-not (Test-Path -LiteralPath $required)) { Fail "Missing $required; run scripts\setup-infra.ps1 first" }
 }
@@ -30,12 +33,14 @@ if (Test-Path -LiteralPath $pidFile) {
     Remove-Item -Force -LiteralPath $pidFile
 }
 
+# 用本仓库入口页覆盖 / 首页；--homepage 仍指向官方 player.html 供 ?StreamerId 使用。
 Copy-Item -Force -LiteralPath (Join-Path $root 'web\index.html') -Destination (Join-Path $www 'index.html')
 Copy-Item -Force -LiteralPath (Join-Path $root 'web\app.js') -Destination (Join-Path $www 'app.js')
 Copy-Item -Force -LiteralPath (Join-Path $root 'Config\sessions.json') -Destination (Join-Path $www 'sessions.json')
 
 $outLog = Join-Path $logs 'signalling.out.log'
 $errLog = Join-Path $logs 'signalling.err.log'
+# player_port=8080 提供 HTTP 与玩家 WebSocket；streamer_port=8888 供 UE 实例连接。
 $argsList = @(
     $serverJs,
     '--serve',
@@ -49,6 +54,7 @@ $argsList = @(
 $proc = Start-Process -FilePath $node -ArgumentList $argsList -WorkingDirectory $sws -RedirectStandardOutput $outLog -RedirectStandardError $errLog -WindowStyle Hidden -PassThru
 Set-Content -LiteralPath $pidFile -Value $proc.Id -Encoding ASCII
 
+# 轮询端口直到监听成功，失败时打印日志尾部再退出。
 $ok = $false
 for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Milliseconds 500

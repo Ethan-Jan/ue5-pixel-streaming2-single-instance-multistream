@@ -1,3 +1,5 @@
+// 单实例多路的核心实现：每路工位 = SceneCapture + RenderTarget + VideoProducer + Streamer + 输入处理器。
+// 通过覆盖默认 InputHandler 的消息处理器，把该浏览器的键鼠只路由到本路相机。
 #include "FactoryStreamActor.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -11,6 +13,7 @@
 
 namespace
 {
+    // 键码来自官方前端 KeyboardController.ts / KeyCodes.ts 的 JS legacy keyCode 表。
     // Official Pixel Streaming frontend "to streamer" key codes (KeyboardController.ts / KeyCodes.ts).
     constexpr uint8 KeyCodeW = 87;
     constexpr uint8 KeyCodeA = 65;
@@ -21,6 +24,7 @@ namespace
     constexpr uint8 KeyCodeShift = 16;
     constexpr uint8 KeyCodeRightShift = 253;
 
+    // 空处理器：吃掉其余输入消息，避免它们落进本地 viewport 的玩家控制器。
     void ReadNothing(FString /*SourceId*/, FMemoryReader /*Message*/) {}
 }
 
@@ -37,6 +41,7 @@ void AFactoryStreamActor::BeginPlay()
     Super::BeginPlay();
 }
 
+// 建立一路独立流：采集目标 → 编码视频源 → streamer → 输入分流 → 连接信令。
 bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& InSignallingUrl, int32 Width, int32 Height, int32 Fps, const FVector& SpawnLocation, const FRotator& SpawnRotation)
 {
     StreamId = InStreamId;
@@ -46,10 +51,12 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
     Pitch = SpawnRotation.Pitch;
     SetActorLocationAndRotation(SpawnLocation, FRotator(Pitch, Yaw, 0.f));
 
+    // 每路独立的渲染目标，尺寸与推流分辨率一致。
     RenderTarget = NewObject<UTextureRenderTarget2D>(this);
     RenderTarget->InitAutoFormat(Width, Height);
     RenderTarget->UpdateResourceImmediate(true);
 
+    // SceneCapture 每帧把本路相机看到的世界画进上面的 RT。
     Capture = NewObject<USceneCaptureComponent2D>(this);
     Capture->SetupAttachment(RootComponent);
     Capture->RegisterComponent();
@@ -60,6 +67,7 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
     Capture->FOVAngle = 90.f;
 
     IPixelStreaming2Module& Module = IPixelStreaming2Module::Get();
+    // 用公共 API 在同一进程内创建第二个、第三个…… streamer（官方默认只有一个）。
     Streamer = Module.CreateStreamer(StreamId, TOptional<FString>());
     if (!Streamer.IsValid())
     {
@@ -67,6 +75,7 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
         return false;
     }
 
+    // 把 RT 直接绑定为视频源，PS2 管线负责 H.264 编码与 WebRTC 发送。
     Producer = UE::PixelStreaming2::CreateVideoProducerRenderTarget(RenderTarget);
     if (!Producer.IsValid())
     {
@@ -80,6 +89,7 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
     Streamer->SetStreamFPS(Fps);
     Streamer->SetConnectionURL(InSignallingUrl);
 
+    // 取该 streamer 专属的输入处理器；不同 streamer 的消息天然隔离。
     InputHandler = Streamer->GetInputHandler().Pin();
     if (!InputHandler.IsValid())
     {
@@ -90,7 +100,7 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
         return false;
     }
 
-    // Override the default handlers so input from this browser only drives this session's camera.
+    // 覆盖默认处理器：只解析 KeyDown/KeyUp/MouseMove，字节布局与官方前端小端协议一致。
     InputHandler->RegisterMessageHandler(TEXT("KeyDown"), [this](FString, FMemoryReader Message)
     {
         uint8 KeyCode = 0;
@@ -118,7 +128,7 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
         HandleMouseDelta(DeltaX, DeltaY);
     });
 
-    // Keep the remaining keyboard/mouse messages away from the local viewport.
+    // 其余键鼠/命令消息全部吞掉，避免进入本地 viewport。
     InputHandler->RegisterMessageHandler(TEXT("KeyPress"), &ReadNothing);
     InputHandler->RegisterMessageHandler(TEXT("MouseEnter"), &ReadNothing);
     InputHandler->RegisterMessageHandler(TEXT("MouseLeave"), &ReadNothing);
@@ -148,6 +158,7 @@ void AFactoryStreamActor::HandleKeyUp(uint8 KeyCode)
     PressedKeys.Remove(KeyCode);
 }
 
+// 鼠标增量只改本路 Yaw/Pitch，不影响其他工位。
 void AFactoryStreamActor::HandleMouseDelta(int16 DeltaX, int16 DeltaY)
 {
     const float Sensitivity = 0.15f;
@@ -155,6 +166,7 @@ void AFactoryStreamActor::HandleMouseDelta(int16 DeltaX, int16 DeltaY)
     Pitch = FMath::Clamp(Pitch - static_cast<float>(DeltaY) * Sensitivity, -80.f, 80.f);
 }
 
+// 每帧按本路按下键集合移动相机：WASD 平移、Q/E 升降、Shift 加速。
 void AFactoryStreamActor::MoveCamera(float DeltaSeconds)
 {
     FVector Move = FVector::ZeroVector;
@@ -176,6 +188,7 @@ void AFactoryStreamActor::MoveCamera(float DeltaSeconds)
     SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, 0.f));
 }
 
+// 只需更新相机；视频帧由 RT producer 自动推送，无需手工 PushFrame。
 void AFactoryStreamActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -186,6 +199,7 @@ void AFactoryStreamActor::Tick(float DeltaSeconds)
     MoveCamera(DeltaSeconds);
 }
 
+// 收尾：停流并删除 streamer，防止留下悬挂的弱指针与占用中的 StreamId。
 void AFactoryStreamActor::Destroyed()
 {
     bStreamReady = false;

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 const scriptPath = fileURLToPath(new URL('../scripts/start-instance.ps1', import.meta.url));
 const coordinatorPath = fileURLToPath(new URL('../Source/FactoryCloud/FactoryStreamCoordinator.cpp', import.meta.url));
 
+// 校验启动参数链路：脚本负责把配置的 StreamId 传给 UE，协调器不得自行生成 ID。
+
 test('start-instance.ps1 forwards configured stream ids to UE', () => {
   const source = readFileSync(scriptPath, 'utf8');
   assert.match(source, /-FactoryStreamIds=/);

@@ -10,7 +10,7 @@ class IPixelStreaming2VideoProducer;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 
-/** One browser slot: its own scene capture, its own PS2 streamer and its own camera. */
+/** 一个浏览器工位：独占 SceneCapture、RenderTarget、PS2 streamer、视频源与相机状态。 */
 UCLASS()
 class FACTORYCLOUD_API AFactoryStreamActor : public AActor
 {
@@ -23,7 +23,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void Destroyed() override;
 
-    /** Creates the capture target, registers a PS2 streamer and installs input handlers. */
+    /** 创建采集目标、注册 PS2 streamer、绑定视频源并安装输入消息处理器。 */
     bool SetupStream(const FString& InStreamId, const FString& InSignallingUrl, int32 Width, int32 Height, int32 Fps, const FVector& SpawnLocation, const FRotator& SpawnRotation);
 
     void HandleKeyDown(uint8 KeyCode, bool bRepeat);
@@ -33,6 +33,7 @@ public:
     const FString& GetStreamId() const { return StreamId; }
 
 private:
+    // 采集与编码对象：每个工位一套，互不共享；RT 是该路 WebRTC 视频的唯一来源。
     UPROPERTY()
     TObjectPtr<USceneCaptureComponent2D> Capture;
 
@@ -43,6 +44,7 @@ private:
     TSharedPtr<IPixelStreaming2VideoProducer> Producer;
     TSharedPtr<IPixelStreaming2InputHandler> InputHandler;
 
+    // 输入状态：按下键集合与本路相机角度，只由本工位 streamer 的消息驱动。
     FString StreamId;
     TSet<uint8> PressedKeys;
     float Yaw = 0.f;

@@ -1,3 +1,4 @@
+// GameMode 实现：应用画质/帧率命令行参数，生成共享场景、协调器与两盏动态平行光。
 #include "FactoryGameMode.h"
 #include "FactoryScene.h"
 #include "FactoryStreamCoordinator.h"
@@ -11,9 +12,10 @@
 
 AFactoryGameMode::AFactoryGameMode()
 {
-    // Views are produced by per-session scene captures, not by the local player's pawn.
+    // 画面由每路工位的 SceneCapture 产出，不依赖本地玩家的 Pawn。
 }
 
+// 读取 -Key=Value 形式的启动参数，缺省时返回默认值。
 static FString GetFactoryArg(const TCHAR* Key, const FString& DefaultValue)
 {
     FString Value;
@@ -24,6 +26,7 @@ static FString GetFactoryArg(const TCHAR* Key, const FString& DefaultValue)
     return DefaultValue;
 }
 
+// 画质与帧率：Low 档关闭阴影/后处理并降低屏幕百分比，避免多路采集时 GPU 过载。
 static void ApplyQuality(UWorld* World)
 {
     const FString Quality = GetFactoryArg(TEXT("FactoryQuality="), TEXT("Medium"));
@@ -46,6 +49,7 @@ static void ApplyQuality(UWorld* World)
     }
 }
 
+// 开局入口：只生成一个共享 World，N 路视角由协调器在同一 World 内创建。
 void AFactoryGameMode::StartPlay()
 {
     Super::StartPlay();
@@ -64,7 +68,7 @@ void AFactoryGameMode::StartPlay()
     World->SpawnActor<AFactorySceneActor>(AFactorySceneActor::StaticClass(), FTransform::Identity, Params);
     World->SpawnActor<AFactoryStreamCoordinator>(AFactoryStreamCoordinator::StaticClass(), FTransform::Identity, Params);
 
-    // Key light (casts shadows) and fill light (no shadows), both movable to avoid baked lighting.
+    // 主光投射阴影、补光不投射阴影；均为可移动光源，避免烘焙光照依赖。
     const FTransform KeyTransform(FRotator(-50.f, 30.f, 0.f));
     if (ADirectionalLight* KeyLight = World->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), KeyTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
     {

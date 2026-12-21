@@ -1,7 +1,10 @@
+﻿# M1 环境检查：逐项报告 UE 5.9/5.8、VS C++ 工具、Git、NVIDIA GPU、内存与磁盘空间。
+# 所有命令在 Windows PowerShell 5.1 的仓库根目录执行，全部通过才输出 ENV OK。
 . "$PSScriptRoot\lib\common.ps1"
 
 $failed = $false
 
+# 单项检查结果的统一输出格式（PASS / FAIL）。
 function Report {
     param([string]$Name, [bool]$Ok, [string]$Detail)
     if ($Ok) {
@@ -12,6 +15,7 @@ function Report {
     }
 }
 
+# 引擎与 PixelStreaming2 插件是否就位。
 $ue = Find-UE5Root
 if ($ue) { $ueDetail = $ue } else { $ueDetail = 'not found; install UE 5.9 or set UE_ROOT' }
 Report 'UE 5.9 (or 5.8)' ($null -ne $ue) $ueDetail
@@ -22,6 +26,7 @@ if ($ue) {
     Report 'PixelStreaming2 plugin' (Test-Path -LiteralPath $ps2Plugin) $ps2Plugin
 }
 
+# 用 vswhere 定位带 VC++ 工具链的 VS 2022；UE 5.9 编译还需要 Windows 11 SDK 10.0.22621.0。
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vsPath = ''
 if (Test-Path -LiteralPath $vswhere) {
@@ -41,6 +46,7 @@ if ($smi) {
 }
 Report 'NVIDIA GPU' ($null -ne $smi) $gpuInfo
 
+# 内存与 C 盘剩余空间门槛：单进程多路虽省资产副本，仍需足够余量。
 $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
 Report 'RAM >= 24GB' ($ramGB -ge 24) "$ramGB GB"
 

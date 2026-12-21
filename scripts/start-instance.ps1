@@ -1,3 +1,5 @@
+﻿# 启动唯一一个 UE 进程，并用 -FactoryStreamIds 把 N 路独立流的槽位传进去。
+# 一个进程 = 多个 StreamId = 多路独立视角；不是每用户起一个进程。
 param(
     [int]$Streams = 0,
     [ValidateSet('Low', 'Medium')][string]$Quality = 'Medium',
@@ -11,6 +13,7 @@ param(
 . "$PSScriptRoot\lib\common.ps1"
 
 $root = Get-RepoRoot
+# 未显式传参时，路数/分辨率/帧率/信令地址从 Config\sessions.json 取默认值。
 $cfg = Get-SessionsConfig -RepoRoot $root
 if ($Streams -eq 0) { $Streams = [int]$cfg.instance.streams }
 if ($ResX -eq 0) { $ResX = [int]$cfg.instance.width }
@@ -22,6 +25,7 @@ if ($Streams -lt 1 -or $Streams -gt $cfg.streams.Count) {
 if ([string]::IsNullOrWhiteSpace($SignallingUrl)) {
     $SignallingUrl = "ws://127.0.0.1:$([int]$cfg.server.streamerPort)"
 }
+# 取前 N 个槽位 ID，交给 UE 侧校验后逐个 CreateStreamer。
 $slotIds = @($cfg.streams | Select-Object -First $Streams | ForEach-Object { $_.id })
 
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
@@ -45,6 +49,7 @@ if (Test-Path -LiteralPath $pidFile) {
 
 $outLog = Join-Path $logs 'instance.out.log'
 $errLog = Join-Path $logs 'instance.err.log'
+# -RenderOffScreen / -Unattended 保证无人值守时采集不被最小化打断。
 $argsList = @(
     "-FactoryStreams=$Streams",
     "-FactoryStreamIds=$($slotIds -join ',')",

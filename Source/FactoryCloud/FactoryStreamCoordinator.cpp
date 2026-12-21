@@ -1,3 +1,4 @@
+// 多路流的编排层：解析启动参数、清掉插件自带 streamer、创建 N 个工位 actor。
 #include "FactoryStreamCoordinator.h"
 #include "FactoryStreamActor.h"
 #include "IPixelStreaming2Module.h"
@@ -8,6 +9,8 @@
 
 namespace
 {
+    // 命令行参数解析：StreamId 列表要求数量精确、无重复、只含字母数字/下划线/连字符。
+    // 解析逗号分隔的 -FactoryStreamIds；任何不合法都返回空数组让上层报错。
     TArray<FString> ParseStreamIds(const FString& Value, int32 ExpectedCount)
     {
         TArray<FString> Ids;
@@ -75,6 +78,7 @@ AFactoryStreamCoordinator::AFactoryStreamCoordinator()
     WaitStarted = FPlatformTime::Seconds();
 }
 
+// PS2 模块就绪后再动手；30 秒未就绪明确报错，避免无声无流。
 void AFactoryStreamCoordinator::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -99,11 +103,12 @@ void AFactoryStreamCoordinator::Tick(float DeltaSeconds)
     StartSessions();
 }
 
+// 真正建流：一个进程内注册 N 个 StreamId，全部连到同一个信令端口。
 void AFactoryStreamCoordinator::StartSessions()
 {
     IPixelStreaming2Module& Module = IPixelStreaming2Module::Get();
 
-    // Remove the plugin's auto-created internal streamer(s) so our slots own all streams.
+    // 删除插件启动自带的 streamer，让所有流都由我们配置的工位槽位持有。
     const TArray<FString> ExistingStreamers = Module.GetStreamerIds();
     for (const FString& ExistingId : ExistingStreamers)
     {
@@ -123,6 +128,7 @@ void AFactoryStreamCoordinator::StartSessions()
     const int32 Fps = FMath::Clamp(GetFactoryInt(TEXT("FactoryFps="), 30), 1, 120);
     const FString SignallingUrl = GetFactoryValue(TEXT("FactorySignallingURL="), Module.GetDefaultConnectionURL());
 
+    // 八个预设出生点，供最多 8 路工位错开视角，朝向厂区中心。
     const FVector SpawnLocations[] = {
         FVector(-2600.f, -3400.f, 1500.f),
         FVector(0.f, -3800.f, 1300.f),

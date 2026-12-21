@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { playerUrl, sessionListHtml } from '../web/app.js';
 
+// 覆盖入口页链接生成与 sessions.json 配置契约（端口、槽位唯一性、默认路数）。
+
 test('playerUrl points at player.html with encoded StreamerId', () => {
   assert.equal(playerUrl('s1'), './player.html?StreamerId=s1');
   assert.equal(playerUrl('a b'), './player.html?StreamerId=a%20b');

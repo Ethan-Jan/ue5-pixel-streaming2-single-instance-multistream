@@ -1,13 +1,14 @@
+# 隔离开发用 worktree 目录。
 .worktrees/
 
-# Build products and logs
+# 打包产物与运行日志。
 Build/
 logs/
 
-# Cloned official infrastructure
+# 克隆的官方 PixelStreamingInfrastructure 源码（由 setup-infra.ps1 生成）。
 third_party/
 
-# UE generated artifacts
+# UE 编辑器/编译器生成的中间文件。
 Binaries/
 Intermediate/
 Saved/
@@ -16,5 +17,5 @@ DerivedDataCache/
 *.sln
 *.VC.db
 
-# Test/editor leftovers
+# 测试与编辑器残留文件。
 .DS_Store

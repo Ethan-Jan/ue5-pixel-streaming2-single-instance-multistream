@@ -8,7 +8,7 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-/** Programmatically generated placeholder factory: geometry + shared animated machinery. */
+/** 程序化生成的占位厂区：基础几何体 + 所有工位共享的设备动画。 */
 UCLASS()
 class FACTORYCLOUD_API AFactorySceneActor : public AActor
 {
@@ -24,6 +24,7 @@ public:
     void BuildScene();
 
 private:
+    // 以下数组记录需要逐帧驱动的旋转部件与滑动托盘，属于共享 World 状态。
     UPROPERTY()
     TObjectPtr<USceneComponent> SceneRoot;
 

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// Conformance fixtures for PixelStreamingInfrastructure UE5.8
+// 官方 UE5.8 分支前端的输入协议一致性夹具：
 // Frontend/library/src/UeInstanceMessage/{StreamMessageController,SendMessageController}.ts
-// (first byte = message id, all numeric fields little-endian).
+// 首字节为消息 ID，所有数值字段均为小端；C++ 侧 FactoryStreamActor.cpp 需按同布局解包。
 const MESSAGE = {
   KeyDown: 60,
   KeyUp: 61,
@@ -15,6 +15,7 @@ const MESSAGE = {
   MouseDouble: 76
 };
 
+// 按官方 SendMessageController.ts 的 DataView 布局编码一条输入消息。
 function encode(id, fields) {
   const view = new DataView(new ArrayBuffer(1 + fields.reduce((n, [, size]) => n + size, 0)));
   view.setUint8(0, id);
@@ -28,7 +29,7 @@ function encode(id, fields) {
   return new Uint8Array(view.buffer);
 }
 
-// Mirrors FactoryStreamActor.cpp handlers: read only the fields each message carries.
+// 镜像 FactoryStreamActor.cpp 的处理器：只读每条消息实际携带的字段。
 function decode(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const id = view.getUint8(0);
@@ -69,7 +70,7 @@ test('KeyUp (61) decodes a single uint8', () => {
 test('MouseMove (74) decodes uint16 coords and signed int16 deltas (little-endian)', () => {
   const bytes = encode(MESSAGE.MouseMove, [[32768, 2], [1000, 2], [-12, 2], [25, 2]]);
   assert.deepEqual(decode(bytes), { type: 'MouseMove', x: 32768, y: 1000, deltaX: -12, deltaY: 25 });
-  // A big-endian read would produce 128 for deltaX; assert the signed little-endian order.
+  // 若误按大端读取，deltaX 会变成 128；此处断言有符号小端顺序。
   assert.equal(new DataView(bytes.buffer).getInt16(5, true), -12);
 });
 

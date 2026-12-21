@@ -6,7 +6,7 @@
 
 class AFactoryStreamActor;
 
-/** Waits for Pixel Streaming 2 to be ready, then creates one streamer per browser slot. */
+/** 等待 Pixel Streaming 2 模块就绪，随后按工位槽位创建 N 路 streamer。 */
 UCLASS()
 class FACTORYCLOUD_API AFactoryStreamCoordinator : public AActor
 {
@@ -18,6 +18,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 
 private:
+    // 已创建的工位 actor 需要长期持有：PS2 模块内部用 TWeakPtr 保存 streamer。
     UPROPERTY()
     TArray<TObjectPtr<AFactoryStreamActor>> Sessions;
 

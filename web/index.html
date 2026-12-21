@@ -8,7 +8,9 @@
 <body>
   <h1>单实例多路流模版 · 数字厂区</h1>
   <p>单个 UE 实例提供多路独立视角；一人一路，不要多人打开同一路。厂区场景状态由所有工位共享。</p>
+  <!-- 工位列表由 app.js 依据 sessions.json 生成；官方信令/前端源码保持零改动。 -->
   <div id="list">加载中…</div>
+  <!-- 读取同目录 sessions.json 并渲染入口链接；读取失败时给出可见提示。 -->
   <script type="module">
     import { sessionListHtml } from './app.js';
     const list = document.getElementById('list');
