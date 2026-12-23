@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>后管 · 单实例多路流模版</title>
+  <!-- 同源：admin server 以官方 www/ 为静态根，本页映射为虚拟路径。 -->
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <header><h1>开发机后管</h1><span id="conn">未连接</span></header>
+  <main>
+    <section class="preview">
+      <!-- iframe 内是官方 player.html；window.pixelStreaming.emitCommand 走 Command=51。 -->
+      <iframe id="preview" title="被调试工位的实时画面"></iframe>
+    </section>
+    <section class="panels">
+      <fieldset><legend>镜头（运行时生效）</legend>
+        <label>工位 <select id="streamId"></select></label>
+        <label>X <input id="locX" type="number"></label><label>Y <input id="locY" type="number"></label><label>Z <input id="locZ" type="number"></label>
+        <label>Pitch <input id="pitch" type="number"></label><label>Yaw <input id="yaw" type="number"></label><label>FOV <input id="fov" type="number" value="90"></label>
+        <button id="applyCamera">应用镜头</button><button id="resetCamera">复位</button>
+        <label>tag <input id="tag" value="Machine"></label><label>可见 <input id="visible" type="checkbox" checked></label>
+        <button id="applyScene">应用场景开关</button>
+      </fieldset>
+      <fieldset><legend>画质 / 流参数（静态项需重启）</legend>
+        <label>画质 <select id="quality"><option>Medium</option><option>Low</option></select></label>
+        <button id="applyQuality">应用画质（热）</button>
+        <button id="applyConfig">保存并应用（重启 UE）</button>
+        <label>出生点（每行 x,y,z）<textarea id="spawnPoints" rows="8"></textarea></label>
+        <label>要 cook 的地图（每行 /Game/...）<textarea id="maps" rows="3"></textarea></label>
+      </fieldset>
+      <fieldset><legend>资产与交付</legend>
+        <ul id="assets"></ul>
+        <button id="rebuild">重建并交付</button>
+        <pre id="job"></pre>
+      </fieldset>
+      <fieldset><legend>状态</legend><pre id="status"></pre></fieldset>
+    </section>
+  </main>
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import './admin-api.test.mjs';
 import './admin-job.test.mjs';
 import './admin-ini.test.mjs';
 import './admin-command.test.mjs';
+import './admin-ui.test.mjs';
 import './cpp-contract.test.mjs'; // UE C++ 静态契约（macOS 侧无编译器）
 import './protocol.test.mjs';
 import './startup-args.test.mjs';
