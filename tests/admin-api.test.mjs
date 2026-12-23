@@ -12,15 +12,19 @@ async function setup(opts = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'admin-api-'));
   const wwwDir = join(dir, 'www'); const webDir = join(dir, 'web');
   const assetsDir = join(dir, 'assets'); const logsDir = join(dir, 'logs');
-  await Promise.all([mkdir(wwwDir), mkdir(webDir), mkdir(assetsDir), mkdir(logsDir)]);
+  const mapsDir = join(dir, 'maps'); const exePathFile = join(dir, 'exe-path.txt');
+  await Promise.all([mkdir(wwwDir), mkdir(webDir), mkdir(assetsDir), mkdir(logsDir), mkdir(mapsDir)]);
   await writeFile(join(wwwDir, 'player.html'), '<html>official</html>');
   await writeFile(join(webDir, 'admin.html'), '<html>admin</html>');
   await writeFile(join(assetsDir, 'Pump.uasset'), 'x');
+  await writeFile(join(mapsDir, 'Factory.umap'), 'x');
+  await writeFile(join(mapsDir, 'Zeta.umap'), 'x');
+  await writeFile(join(mapsDir, 'notes.txt'), 'ignore me');
   await writeFile(join(logsDir, 'instance.out.log'), '[FactoryMultiStream] 3/3 independent streams active\n[FactoryCommand] ERROR: bad cmd\n');
-  const server = createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port: 0, runScript: async () => {}, ...opts });
+  const server = createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, mapsDir, exePathFile, port: 0, runScript: async () => {}, ...opts });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { server, base, dir };
+  return { server, base, dir, exePathFile };
 }
 
 test('serves admin page and official www from same origin', async () => {
@@ -58,6 +62,26 @@ test('GET /api/status filters log lines; GET /api/assets lists dropped assets', 
   assert.ok(status.lines.some((l) => l.includes('[FactoryCommand]')));
   const assets = await (await fetch(`${base}/api/assets`)).json();
   assert.deepEqual(assets.files, ['Pump.uasset']);
+  await new Promise((r) => server.close(r));
+});
+
+// 地图复选框候选项来自 Content/Maps/*.umap，绝不把普通文件当地图。
+test('GET /api/maps derives /Game/Maps names from .umap files', async () => {
+  const { server, base } = await setup();
+  assert.deepEqual(await (await fetch(`${base}/api/maps`)).json(), { maps: ['/Game/Maps/Factory', '/Game/Maps/Zeta'] });
+  await new Promise((r) => server.close(r));
+});
+
+// 产物路径由 package.ps1 成功后写入；文件缺失时为空串，不改 lines 语义。
+test('GET /api/status reports exePath when Build/exe-path.txt exists', async () => {
+  const { server, base, exePathFile } = await setup();
+  const empty = await (await fetch(`${base}/api/status`)).json();
+  assert.equal(empty.exePath, '');
+  assert.ok(empty.lines.some((l) => l.includes('[FactoryCommand]')));
+  await writeFile(exePathFile, 'C:\\Build\\Windows\\FactoryCloud.exe\n', 'utf8');
+  const filled = await (await fetch(`${base}/api/status`)).json();
+  assert.equal(filled.exePath, 'C:\\Build\\Windows\\FactoryCloud.exe');
+  assert.deepEqual(filled.lines, empty.lines);
   await new Promise((r) => server.close(r));
 });
 

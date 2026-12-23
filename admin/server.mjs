@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { readFile, readdir, copyFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { join, extname, resolve, sep } from 'node:path';
+import { join, extname, resolve, sep, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateConfig, loadConfig, saveConfig } from './config.mjs';
 import { createJobRunner } from './jobs.mjs';
@@ -39,9 +39,23 @@ async function tail(path, wanted) {
   } catch { return []; }
 }
 
+// 地图候选来自 Content/Maps/*.umap，文件名即 UE 的 /Game/Maps/<名> 资产路径。
+async function listMaps(mapsDir) {
+  let names = [];
+  try { names = (await readdir(mapsDir, { withFileTypes: true })).filter((d) => d.isFile() && d.name.endsWith('.umap')).map((d) => `/Game/Maps/${basename(d.name, '.umap')}`); } catch {}
+  return names.sort();
+}
+
+// 产物路径由 package.ps1 成功后写入 Build/exe-path.txt；文件缺失时为空串。
+async function productPath(exePathFile) {
+  try { return (await readFile(exePathFile, 'utf8')).trim(); } catch { return ''; }
+}
+
 export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port = 8090, runScript = defaultRunScript,
   gameIni = fileURLToPath(new URL('../Config/DefaultGame.ini', import.meta.url)),
-  engineIni = fileURLToPath(new URL('../Config/DefaultEngine.ini', import.meta.url)) }) {
+  engineIni = fileURLToPath(new URL('../Config/DefaultEngine.ini', import.meta.url)),
+  mapsDir = fileURLToPath(new URL('../Content/Maps', import.meta.url)),
+  exePathFile = fileURLToPath(new URL('../Build/exe-path.txt', import.meta.url)) }) {
   const adminFiles = new Set(['admin.html', 'admin.js', 'admin.css', 'admin-commands.js']);
   // pending 覆盖写 cook 清单前的 await 窗口，避免双击时两个请求都进入文件系统改动。
   let pending = false;
@@ -68,7 +82,7 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
       if (p === '/api/status' && req.method === 'GET') {
         const wanted = /\[FactoryCommand\]|\[FactoryMultiStream\]/;
         const lines = [...await tail(join(logsDir, 'instance.out.log'), wanted), ...await tail(join(logsDir, 'signalling.out.log'), wanted)];
-        return json(res, 200, { lines });
+        return json(res, 200, { lines, exePath: await productPath(exePathFile) });
       }
       if (p === '/api/assets' && req.method === 'GET') {
         const cfg = await loadConfig(configPath);
@@ -76,6 +90,7 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
         try { files = (await readdir(assetsDir, { withFileTypes: true })).filter((d) => d.isFile()).map((d) => d.name).sort(); } catch {}
         return json(res, 200, { files, dir: cfg.scene.assetsDir });
       }
+      if (p === '/api/maps' && req.method === 'GET') return json(res, 200, { maps: await listMaps(mapsDir) });
       if (p === '/api/player-url' && req.method === 'GET') return json(res, 200, { url: playerUrl(await loadConfig(configPath)) });
       if (p === '/api/job' && req.method === 'GET') return json(res, 200, runner.current());
       if (p === '/api/apply' && req.method === 'POST') {

@@ -27,19 +27,29 @@ function vec(idX, idY, idZ) { return [Number($(idX).value), Number($(idY).value)
 
 async function refreshStatus() {
   try {
-    $('status').textContent = (await api('/api/status')).lines.slice(-20).join('\n');
+    const status = await api('/api/status');
+    // 产物路径来自 /api/status 的 exePath，状态区与专用元素同步展示。
+    const exePath = status.exePath || '（暂无产物）';
+    $('product').textContent = exePath;
+    $('status').textContent = `产物路径: ${exePath}\n` + status.lines.slice(-20).join('\n');
   } catch (e) { $('status').textContent = String(e); }
   try { $('job').textContent = JSON.stringify(await api('/api/job'), null, 2); } catch (e) { $('job').textContent = String(e); }
 }
 
 function collectConfig() {
   const next = JSON.parse(JSON.stringify(cfg));
+  // 静态项需重启：把表单值写回 instance，其余字段仍靠深拷贝保留。
+  next.instance.streams = Number($('streams').value);
+  next.instance.width = Number($('resX').value);
+  next.instance.height = Number($('resY').value);
+  next.instance.fps = Number($('fps').value);
+  next.instance.map = $('defaultMap').value;
   next.instance.quality = $('quality').value;
   next.spawnPoints = $('spawnPoints').value.split(/\r?\n/).filter(Boolean).map((line) => {
     const [x, y, z] = line.split(',').map(Number);
     return { x, y, z };
   });
-  next.scene.maps = $('maps').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  next.scene.maps = [...$('maps').querySelectorAll('input:checked')].map((box) => box.value);
   return next;
 }
 
@@ -52,8 +62,24 @@ async function init() {
     $('streamId').appendChild(option);
   }
   $('quality').value = cfg.instance.quality;
+  $('streams').value = cfg.instance.streams;
+  $('resX').value = cfg.instance.width;
+  $('resY').value = cfg.instance.height;
+  $('fps').value = cfg.instance.fps;
+  $('defaultMap').value = cfg.instance.map;
   $('spawnPoints').value = cfg.spawnPoints.map((p) => `${p.x},${p.y},${p.z}`).join('\n');
-  $('maps').value = cfg.scene.maps.join('\n');
+  // 候选项取 /api/maps 与已配置清单的并集，避免丢掉尚未落地 .umap 的配置项。
+  const available = [...new Set([...(await api('/api/maps')).maps, ...cfg.scene.maps])].sort();
+  $('maps').replaceChildren();
+  for (const map of available) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = map;
+    box.checked = cfg.scene.maps.includes(map);
+    label.append(box, document.createTextNode(' ' + map));
+    $('maps').appendChild(label);
+  }
   $('preview').src = (await api('/api/player-url')).url;
   const assets = await api('/api/assets');
   $('assets').replaceChildren();

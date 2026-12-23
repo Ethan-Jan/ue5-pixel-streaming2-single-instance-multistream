@@ -12,6 +12,7 @@ main { display: flex; gap: 12px; height: calc(100vh - 52px); padding: 12px; }
 .panels { flex: 1; overflow-y: auto; }
 fieldset { margin: 0 0 12px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
 legend { font-weight: 600; }
+.hint { color: #666; margin: 0 0 6px; }
 label { display: block; margin: 6px 0; }
 input[type="number"], input:not([type]), select, textarea { font: inherit; padding: 4px; max-width: 100%; }
 input[type="number"] { width: 8em; }

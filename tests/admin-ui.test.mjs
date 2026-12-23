@@ -23,3 +23,30 @@ test('wiring uses command builders, same-origin iframe and REST endpoints', () =
   assert.match(js, /\/api\/job/);
   assert.match(js, /contentWindow\.pixelStreaming/);
 });
+
+// spec §后管 UI：静态项控件、独立场景分区、地图复选框与产物路径。
+test('static config controls, scene section, map checkboxes and product path', () => {
+  for (const id of ['streams', 'resX', 'resY', 'fps', 'defaultMap', 'product']) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, /需应用重启/);
+  assert.match(html, /<div id="maps"><\/div>/);
+  assert.doesNotMatch(html, /<textarea id="maps"/);
+  const scene = html.match(/<fieldset><legend>场景[\s\S]*?<\/fieldset>/);
+  assert.ok(scene);
+  for (const id of ['tag', 'visible', 'applyScene']) assert.match(scene[0], new RegExp(`id="${id}"`));
+  const camera = html.match(/<fieldset><legend>镜头[\s\S]*?<\/fieldset>/);
+  assert.ok(camera);
+  assert.doesNotMatch(camera[0], /id="tag"/);
+});
+
+test('wiring reads /api/maps, config fields, checkboxes and exePath', () => {
+  assert.match(js, /\/api\/maps/);
+  assert.match(js, /createElement\('input'\)/);
+  assert.match(js, /type = 'checkbox'/);
+  assert.match(js, /exePath/);
+  assert.match(js, /\$\('product'\)/);
+  for (const id of ['streams', 'resX', 'resY', 'fps', 'defaultMap']) {
+    assert.match(js, new RegExp(`\\$\\('${id}'\\)`));
+  }
+});
