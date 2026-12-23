@@ -39,14 +39,18 @@ async function tail(path, wanted) {
   } catch { return []; }
 }
 
-export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port = 8090, runScript = defaultRunScript }) {
+export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port = 8090, runScript = defaultRunScript,
+  gameIni = fileURLToPath(new URL('../Config/DefaultGame.ini', import.meta.url)),
+  engineIni = fileURLToPath(new URL('../Config/DefaultEngine.ini', import.meta.url)) }) {
   const adminFiles = new Set(['admin.html', 'admin.js', 'admin.css', 'admin-commands.js']);
-  const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+  // pending 覆盖写 cook 清单前的 await 窗口，避免双击时两个请求都进入文件系统改动。
+  let pending = false;
   // script === '' 的步骤只做配置拷贝，其余步骤交给注入的白名单脚本执行器。
   const runner = createJobRunner(async (script, args, onLine) => {
     if (script === '') { await copyFile(configPath, join(wwwDir, 'sessions.json')); onLine('config copied'); return; }
     await runScript(script, args, onLine);
   });
+  const jobConflict = () => runner.current().status === 'running' || pending;
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://127.0.0.1:${port}`);
@@ -75,6 +79,7 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
       if (p === '/api/player-url' && req.method === 'GET') return json(res, 200, { url: playerUrl(await loadConfig(configPath)) });
       if (p === '/api/job' && req.method === 'GET') return json(res, 200, runner.current());
       if (p === '/api/apply' && req.method === 'POST') {
+        if (jobConflict()) return json(res, 409, { ok: false, error: 'job already running' });
         const job = runner.start('apply', [
           { label: 'copy config to www', script: '', args: [] },
           { label: 'stop', script: 'stop-all.ps1', args: [] },
@@ -83,18 +88,19 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
         return json(res, 202, { ok: true, job });
       }
       if (p === '/api/rebuild' && req.method === 'POST') {
-        const cfg = await loadConfig(configPath);
-        await writeCookConfig({
-          gameIni: join(root, 'Config', 'DefaultGame.ini'), engineIni: join(root, 'Config', 'DefaultEngine.ini'),
-          maps: cfg.scene.maps, defaultMap: cfg.instance.map
-        });
-        const job = runner.start('rebuild', [
-          { label: 'package', script: 'package.ps1', args: ['-Config', 'Shipping', '-Map', cfg.scene.maps.join('+')] },
-          { label: 'copy config to www', script: '', args: [] },
-          { label: 'stop', script: 'stop-all.ps1', args: [] },
-          { label: 'start', script: 'start-instance.ps1', args: [] }
-        ]);
-        return json(res, 202, { ok: true, job });
+        if (jobConflict()) return json(res, 409, { ok: false, error: 'job already running' });
+        pending = true;
+        try {
+          const cfg = await loadConfig(configPath);
+          await writeCookConfig({ gameIni, engineIni, maps: cfg.scene.maps, defaultMap: cfg.instance.map });
+          const job = runner.start('rebuild', [
+            { label: 'package', script: 'package.ps1', args: ['-Config', 'Shipping', '-Map', cfg.scene.maps.join('+')] },
+            { label: 'copy config to www', script: '', args: [] },
+            { label: 'stop', script: 'stop-all.ps1', args: [] },
+            { label: 'start', script: 'start-instance.ps1', args: [] }
+          ]);
+          return json(res, 202, { ok: true, job });
+        } finally { pending = false; }
       }
       // 静态：admin 资源来自 webDir，其余来自官方 www/（只读）；禁止路径穿越。
       const name = decodeURIComponent(p.replace(/^\//, ''));

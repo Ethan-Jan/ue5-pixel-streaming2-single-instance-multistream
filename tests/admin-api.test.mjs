@@ -8,7 +8,7 @@ import { createAdminServer } from '../admin/server.mjs';
 
 const configPath = fileURLToPath(new URL('../Config/sessions.json', import.meta.url));
 
-async function setup() {
+async function setup(opts = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'admin-api-'));
   const wwwDir = join(dir, 'www'); const webDir = join(dir, 'web');
   const assetsDir = join(dir, 'assets'); const logsDir = join(dir, 'logs');
@@ -17,7 +17,7 @@ async function setup() {
   await writeFile(join(webDir, 'admin.html'), '<html>admin</html>');
   await writeFile(join(assetsDir, 'Pump.uasset'), 'x');
   await writeFile(join(logsDir, 'instance.out.log'), '[FactoryMultiStream] 3/3 independent streams active\n[FactoryCommand] ERROR: bad cmd\n');
-  const server = createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port: 0, runScript: async () => {} });
+  const server = createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsDir, port: 0, runScript: async () => {}, ...opts });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   return { server, base, dir };
@@ -68,5 +68,62 @@ test('POST /api/apply is single-flight and GET /api/job reports status', async (
   const job = await (await fetch(`${base}/api/job`)).json();
   assert.ok(['running', 'ok'].includes(job.status));
   assert.equal(job.name, 'apply');
+  await new Promise((r) => server.close(r));
+});
+
+// 重建专用 server：ini 指向临时目录，慢脚本让作业保持 running，不触碰 tracked 配置。
+async function setupRebuild(held) {
+  const iniDir = await mkdtemp(join(tmpdir(), 'admin-rebuild-'));
+  const gameIni = join(iniDir, 'DefaultGame.ini'); const engineIni = join(iniDir, 'DefaultEngine.ini');
+  await writeFile(gameIni, '; 中文注释\n[/Script/UnrealEd.ProjectPackagingSettings]\n+MapsToCook=(FilePath="/Game/Maps/Old")\n+DirectoriesToAlwaysCook=(Path="/Engine/BasicShapes")\n');
+  await writeFile(engineIni, '[/Script/EngineSettings.GameMapsSettings]\nGameDefaultMap=/Game/Maps/Old.Old\n');
+  const { server, base } = await setup({ gameIni, engineIni, runScript: async () => { await held; } });
+  return { server, base, gameIni, engineIni };
+}
+
+const jobAt = async (base) => (await fetch(`${base}/api/job`)).json();
+
+async function settle(base) {
+  for (let i = 0; i < 50 && (await jobAt(base)).status === 'running'; i++) await new Promise((r) => setImmediate(r));
+  assert.equal((await jobAt(base)).status, 'ok');
+}
+
+test('POST /api/rebuild returns 409 while a job is running without rewriting ini', async () => {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const { server, base, gameIni, engineIni } = await setupRebuild(held);
+  const first = await fetch(`${base}/api/rebuild`, { method: 'POST' });
+  assert.equal(first.status, 202);
+  assert.match(await readFile(gameIni, 'utf8'), /\+MapsToCook=\(FilePath="\/Game\/Maps\/Factory"\)/);
+  assert.match(await readFile(engineIni, 'utf8'), /GameDefaultMap=\/Game\/Maps\/Factory\.Factory/);
+  // 放哨兵：并发请求的任何 ini 写入都会被发现。
+  const sentinel = '; 第二次请求不得改写\n';
+  await Promise.all([writeFile(gameIni, sentinel), writeFile(engineIni, sentinel)]);
+  const second = await fetch(`${base}/api/rebuild`, { method: 'POST' });
+  assert.equal(second.status, 409);
+  assert.deepEqual(await second.json(), { ok: false, error: 'job already running' });
+  assert.equal(await readFile(gameIni, 'utf8'), sentinel);
+  assert.equal(await readFile(engineIni, 'utf8'), sentinel);
+  assert.equal((await fetch(`${base}/api/apply`, { method: 'POST' })).status, 409);
+  const job = await jobAt(base);
+  assert.equal(job.status, 'running');
+  assert.equal(job.name, 'rebuild');
+  release();
+  await settle(base);
+  assert.equal(await readFile(gameIni, 'utf8'), sentinel);
+  await new Promise((r) => server.close(r));
+});
+
+test('POST /api/rebuild double-click writes cook ini once and never returns 500', async () => {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const { server, base, gameIni } = await setupRebuild(held);
+  const [a, b] = await Promise.all([fetch(`${base}/api/rebuild`, { method: 'POST' }), fetch(`${base}/api/rebuild`, { method: 'POST' })]);
+  assert.deepEqual([a.status, b.status].sort(), [202, 409]);
+  const game = await readFile(gameIni, 'utf8');
+  assert.equal(game.split('\n').filter((l) => l.startsWith('+MapsToCook=')).length, 1);
+  assert.match(game, /\+MapsToCook=\(FilePath="\/Game\/Maps\/Factory"\)/);
+  release();
+  await settle(base);
   await new Promise((r) => server.close(r));
 });
