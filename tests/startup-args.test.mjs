@@ -23,3 +23,18 @@ test('coordinator does not generate stream ids locally', () => {
   assert.doesNotMatch(source, /s%d/);
   assert.match(source, /ParseStreamIds\(/);
 });
+
+test('start-instance.ps1 forwards spawn points, lookAt and quality from config', () => {
+  const source = readFileSync(scriptPath, 'utf8');
+  assert.match(source, /-FactorySpawnPoints=/);
+  assert.match(source, /-FactoryLookAt=/);
+  assert.match(source, /cfg\.spawnPoints/);
+  assert.match(source, /cfg\.instance\.lookAt/);
+  assert.match(source, /cfg\.instance\.quality/);
+});
+
+test('coordinator parses spawn points and lookAt parameters', () => {
+  const source = readFileSync(coordinatorPath, 'utf8');
+  assert.match(source, /ParseSpawnPoints/);
+  assert.match(source, /ParseLookAt/);
+});

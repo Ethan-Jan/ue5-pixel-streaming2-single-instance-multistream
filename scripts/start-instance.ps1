@@ -2,7 +2,7 @@
 # 一个进程 = 多个 StreamId = 多路独立视角；不是每用户起一个进程。
 param(
     [int]$Streams = 0,
-    [ValidateSet('Low', 'Medium')][string]$Quality = 'Medium',
+    [ValidateSet('Low', 'Medium')][string]$Quality = '',
     [int]$ResX = 0,
     [int]$ResY = 0,
     [int]$Fps = 0,
@@ -19,6 +19,10 @@ if ($Streams -eq 0) { $Streams = [int]$cfg.instance.streams }
 if ($ResX -eq 0) { $ResX = [int]$cfg.instance.width }
 if ($ResY -eq 0) { $ResY = [int]$cfg.instance.height }
 if ($Fps -eq 0) { $Fps = [int]$cfg.instance.fps }
+if ([string]::IsNullOrWhiteSpace($Quality)) { $Quality = [string]$cfg.instance.quality }
+# 8 组出生点序列化为 x,y,z|...；lookAt 为 x,y,z，UE 侧解析并做有限值校验。
+$spawnArg = (@($cfg.spawnPoints | ForEach-Object { "$($_.x),$($_.y),$($_.z)" }) -join '|')
+$lookAtArg = (@($cfg.instance.lookAt) -join ',')
 if ($Streams -lt 1 -or $Streams -gt $cfg.streams.Count) {
     Fail "Streams must be between 1 and $($cfg.streams.Count) (configured slots in Config\sessions.json)"
 }
@@ -58,6 +62,8 @@ $argsList = @(
     "-FactoryResY=$ResY",
     "-FactoryFps=$Fps",
     "-FactoryQuality=$Quality",
+    "-FactorySpawnPoints=$spawnArg",
+    "-FactoryLookAt=$lookAtArg",
     '-RenderOffScreen',
     '-Unattended',
     '-windowed',
