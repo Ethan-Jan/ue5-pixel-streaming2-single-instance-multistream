@@ -77,5 +77,5 @@ $editorCmd = Join-Path $env:UE_ROOT 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 
 1. 把**已在 UE 编辑器里导入好的 `.uasset`** 放进 `Content\Assets\`（该目录不入库，仅保留 `Content\Assets\.gitkeep` 说明文件）；换地图时把 `.umap` 放进 `Content\Maps\` 并在后管勾选 `scene.maps[]`。`.fbx`/`.gltf` 原始格式的自动导入不在首版范围。
 2. 在后管「资产」页确认 `Content/Assets/` 的只读列表出现新资产，再点「重建并交付」；作业锁保证同一时刻只有一项构建，状态区按 `/api/job` 轮询进度。
-3. 期望：构建日志末尾仍是 `Packaged: ...\Build\Windows\...\FactoryCloud.exe`，`Build\exe-path.txt` 更新，`Config/DefaultGame.ini` 的 cook 清单与默认地图同步，实例重启后 3 路流仍能各自订阅（画面与输入隔离不变）。
+3. 期望：构建日志末尾仍是 `Packaged: ...\Build\Windows\...\FactoryCloud.exe`，`Build\exe-path.txt` 更新，`Config/DefaultGame.ini` 的 cook 清单与 `Config/DefaultEngine.ini` 的默认地图同步，实例重启后 3 路流仍能各自订阅（画面与输入隔离不变）。
 4. 出错时查看 `logs\admin.err.log`（后管与作业的 stderr）和 `logs\instance.out.log` 的 `[FactoryCommand]` 行（UE 侧命令分发器接受/拒绝白名单 JSON 的痕迹），把整段日志贴回。
