@@ -1,6 +1,9 @@
 // 单实例多路的核心实现：每路工位 = SceneCapture + RenderTarget + VideoProducer + Streamer + 输入处理器。
 // 通过覆盖默认 InputHandler 的消息处理器，把该浏览器的键鼠只路由到本路相机。
 #include "FactoryStreamActor.h"
+// 后管命令经 Command=51 到达后，交给协调器的白名单执行。
+#include "FactoryCommandDispatcher.h"
+#include "FactoryStreamCoordinator.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -42,9 +45,10 @@ void AFactoryStreamActor::BeginPlay()
 }
 
 // 建立一路独立流：采集目标 → 编码视频源 → streamer → 输入分流 → 连接信令。
-bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& InSignallingUrl, int32 Width, int32 Height, int32 Fps, const FVector& SpawnLocation, const FRotator& SpawnRotation)
+bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& InSignallingUrl, int32 Width, int32 Height, int32 Fps, const FVector& SpawnLocation, const FRotator& SpawnRotation, TWeakObjectPtr<AFactoryStreamCoordinator> InCoordinator)
 {
     StreamId = InStreamId;
+    Coordinator = InCoordinator;
     FrameWidth = Width;
     FrameHeight = Height;
     Yaw = SpawnRotation.Yaw;
@@ -136,7 +140,24 @@ bool AFactoryStreamActor::SetupStream(const FString& InStreamId, const FString& 
     InputHandler->RegisterMessageHandler(TEXT("MouseUp"), &ReadNothing);
     InputHandler->RegisterMessageHandler(TEXT("MouseWheel"), &ReadNothing);
     InputHandler->RegisterMessageHandler(TEXT("MouseDouble"), &ReadNothing);
-    InputHandler->RegisterMessageHandler(TEXT("Command"), &ReadNothing);
+    // 后管命令：按官方 Command=51 [string] 解出 JSON，交给协调器白名单执行。
+    InputHandler->RegisterMessageHandler(TEXT("Command"), [this](FString, FMemoryReader Message)
+    {
+        FString Descriptor;
+        Message << Descriptor;
+        TSharedPtr<FJsonObject> Command;
+        FString Error;
+        if (!FFactoryCommandDispatcher::Parse(Descriptor, Command, Error))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[FactoryCommand] ERROR: %s"), *Error);
+            return;
+        }
+        AFactoryStreamCoordinator* C = Coordinator.Pin().Get();
+        if (!C || !C->ExecuteCommand(Command, Error))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[FactoryCommand] ERROR: %s"), *Error);
+        }
+    });
     InputHandler->RegisterMessageHandler(TEXT("TextboxEntry"), &ReadNothing);
 
     Streamer->StartStreaming();
@@ -164,6 +185,13 @@ void AFactoryStreamActor::HandleMouseDelta(int16 DeltaX, int16 DeltaY)
     const float Sensitivity = 0.15f;
     Yaw += static_cast<float>(DeltaX) * Sensitivity;
     Pitch = FMath::Clamp(Pitch - static_cast<float>(DeltaY) * Sensitivity, -80.f, 80.f);
+}
+
+// 运行时 setCamera/resetCamera 改完 Actor 后同步角度，防止下一次鼠标增量跳变。
+void AFactoryStreamActor::SyncAngles(float InPitch, float InYaw)
+{
+    Pitch = InPitch;
+    Yaw = InYaw;
 }
 
 // 每帧按本路按下键集合移动相机：WASD 平移、Q/E 升降、Shift 加速。

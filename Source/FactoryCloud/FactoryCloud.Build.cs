@@ -24,7 +24,10 @@ public class FactoryCloud : ModuleRules
             "PixelCapture",
             "PixelStreaming2",
             "PixelStreaming2Core",
-            "PixelStreaming2Input"
+            "PixelStreaming2Input",
+            // Json/JsonUtilities 用于解析后管 emitCommand 发来的命令 JSON。
+            "Json",
+            "JsonUtilities"
         });
     }
 }

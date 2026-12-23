@@ -2,8 +2,8 @@
 #include "FactoryGameMode.h"
 #include "FactoryScene.h"
 #include "FactoryStreamCoordinator.h"
+#include "FactoryQuality.h"
 #include "Engine/World.h"
-#include "Engine/Engine.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
@@ -26,29 +26,6 @@ static FString GetFactoryArg(const TCHAR* Key, const FString& DefaultValue)
     return DefaultValue;
 }
 
-// 画质与帧率：Low 档关闭阴影/后处理并降低屏幕百分比，避免多路采集时 GPU 过载。
-static void ApplyQuality(UWorld* World)
-{
-    const FString Quality = GetFactoryArg(TEXT("FactoryQuality="), TEXT("Medium"));
-    const int32 Fps = FMath::Clamp(FCString::Atoi(*GetFactoryArg(TEXT("FactoryFps="), TEXT("30"))), 1, 120);
-
-    if (GEngine)
-    {
-        GEngine->Exec(World, *FString::Printf(TEXT("t.MaxFPS %d"), Fps));
-        if (Quality.Equals(TEXT("Low"), ESearchCase::IgnoreCase))
-        {
-            GEngine->Exec(World, TEXT("r.ShadowQuality 0"));
-            GEngine->Exec(World, TEXT("r.ScreenPercentage 60"));
-            GEngine->Exec(World, TEXT("r.BloomQuality 0"));
-            GEngine->Exec(World, TEXT("r.AmbientOcclusionLevels 0"));
-        }
-        else
-        {
-            GEngine->Exec(World, TEXT("r.ScreenPercentage 100"));
-        }
-    }
-}
-
 // 开局入口：只生成一个共享 World，N 路视角由协调器在同一 World 内创建。
 void AFactoryGameMode::StartPlay()
 {
@@ -60,7 +37,9 @@ void AFactoryGameMode::StartPlay()
         return;
     }
 
-    ApplyQuality(World);
+    // 启动时与后管运行时共用同一画质实现，避免两套 GEngine->Exec 分叉。
+    FactoryQuality::Apply(World, GetFactoryArg(TEXT("FactoryQuality="), TEXT("Medium")),
+        FMath::Clamp(FCString::Atoi(*GetFactoryArg(TEXT("FactoryFps="), TEXT("30"))), 1, 120));
 
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

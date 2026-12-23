@@ -23,6 +23,9 @@ public:
 
     void BuildScene();
 
+    /** 按组件 tag 开关某类设备/建筑，供后管 setSceneVisible 使用。 */
+    void SetGroupVisible(const FName& Tag, bool bVisible);
+
 private:
     // 以下数组记录需要逐帧驱动的旋转部件与滑动托盘，属于共享 World 状态。
     UPROPERTY()
@@ -48,7 +51,8 @@ private:
     TArray<float> SlidePhases;
     bool bSceneBuilt = false;
 
-    UStaticMeshComponent* AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
+    // Tag 标记几何体类别，后管据此分组隐藏/显示，不影响共享动画状态。
+    UStaticMeshComponent* AddShape(UStaticMesh* Mesh, const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color, const FName& Tag);
     void AddBuilding(const FVector& CenterMeters, const FVector& SizeMeters, const FLinearColor& Color);
     void AddMachine(const FVector& BaseMeters, float SpinDegPerSec, const FLinearColor& Color);
     void AddConveyor(const FVector& BaseMeters, const FLinearColor& Color);
