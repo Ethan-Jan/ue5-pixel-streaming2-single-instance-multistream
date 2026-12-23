@@ -63,3 +63,19 @@ $editorCmd = Join-Path $env:UE_ROOT 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 （调试阶段可用 `-Config Development`。）
 
 期望：末尾输出 `Packaged: ...\Build\Windows\...\FactoryCloud.exe`，并生成 `Build\exe-path.txt`。
+
+## M3+ 后管与资产投放
+
+后管只在开发/构建机运行，不随 `Build/Windows/` 交付；以下仍在仓库根目录的 PowerShell 5.1 中执行（信令服务已由 M2 的 `start-server.ps1` 启动）。
+
+```powershell
+# 启动后管：只绑 127.0.0.1:8090，不进交付包。
+.\scripts\start-admin.ps1
+```
+
+期望：浏览器打开 `http://127.0.0.1:8090/admin.html`，左侧 iframe 是被调试工位的官方播放器画面，右侧可调镜头、画质、配置与资产，`#conn` 显示「已连接」。
+
+1. 把**已在 UE 编辑器里导入好的 `.uasset`** 放进 `Content\Assets\`（该目录不入库，仅保留 `Content\Assets\.gitkeep` 说明文件）；换地图时把 `.umap` 放进 `Content\Maps\` 并在后管勾选 `scene.maps[]`。`.fbx`/`.gltf` 原始格式的自动导入不在首版范围。
+2. 在后管「资产」页确认 `Content/Assets/` 的只读列表出现新资产，再点「重建并交付」；作业锁保证同一时刻只有一项构建，状态区按 `/api/job` 轮询进度。
+3. 期望：构建日志末尾仍是 `Packaged: ...\Build\Windows\...\FactoryCloud.exe`，`Build\exe-path.txt` 更新，`Config/DefaultGame.ini` 的 cook 清单与默认地图同步，实例重启后 3 路流仍能各自订阅（画面与输入隔离不变）。
+4. 出错时查看 `logs\admin.err.log`（后管与作业的 stderr）和 `logs\instance.out.log` 的 `[FactoryCommand]` 行（UE 侧命令分发器接受/拒绝白名单 JSON 的痕迹），把整段日志贴回。

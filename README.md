@@ -69,8 +69,28 @@ JSON 配置不支持注释（严格 JSON 会被 `jq` 与 PowerShell `ConvertFrom
 - `Config/sessions.json`：`server.playerPort`（浏览器 HTTP/WS，8080）、`server.streamerPort`（UE 实例连接，8888）；`instance` 给出默认路数/分辨率/帧率；`streams` 是工位槽位（id/name/description），入口页与 `-FactoryStreamIds` 都取自这里。
 - `Config/DefaultEngine.ini`：默认地图、GameMode 与渲染开关；`Config/DefaultGame.ini`：包名与 cook 目录。
 - `package.json`：仅用于 macOS 侧运行 `node --test tests/`。
+- `admin.port` / `admin.commandStream`：后管 REST 端口与借用的 player 路。
+- `instance.quality` / `instance.map` / `instance.lookAt`：画质档、默认地图、相机朝向中心。
+- `spawnPoints[]`：8 组相机出生点，替换 UE 侧编译期常量。
+- `scene.maps[]` / `scene.assetsDir`：要 cook 的地图清单、资产投放目录。
 
 其余代码与配置（`.cs`/`.cpp`/`.h`/`.ps1`/`.py`/`.js`/`.ini`/`.gitignore`）均带中文注释；`.ps1` 采用带 UTF-8 BOM 的编码，保证 Windows PowerShell 5.1 正确读取中文。
+
+## 开发机后管
+
+后管只在**开发/构建机**运行，不进交付包：
+
+```powershell
+.\scripts\setup-infra.ps1
+.\scripts\start-server.ps1
+.\scripts\start-admin.ps1
+```
+
+打开 `http://127.0.0.1:8090/admin.html`。左侧 iframe 是被调试工位的官方播放器画面，右侧可调镜头、画质、场景开关、出生点、地图清单，并查状态与作业进度。静态项（路数/分辨率/帧率/默认地图/出生点）点「保存并应用」会重启 UE；运行时项通过官方 `emitCommand` 的 `Command=51` 消息热生效。
+
+换场景/模型：把**已在 UE 编辑器里导入好的 `.uasset`** 放进 `Content/Assets/`，把自己的 `.umap` 放进 `Content/Maps/`，在后管勾选 `scene.maps[]` 后点「重建并交付」；作业会写 cook 清单与默认地图、调 `package.ps1`、重启实例，产物仍在 `Build/Windows/`。`.fbx`/`.gltf` 原始格式的自动导入不在首版范围。
+
+> 安全：admin server 只绑 `127.0.0.1`，能写配置、调 UAT、杀/起进程且无鉴权，**勿绑 `0.0.0.0`**，也不要把它部署到交付机器。UE 侧命令分发器只接受白名单 JSON，拒绝官方保留字 `ConsoleCommand`，不启用 `-AllowPixelStreamingCommands`。
 
 ## 文档
 
