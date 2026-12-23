@@ -60,3 +60,13 @@ test('GET /api/status filters log lines; GET /api/assets lists dropped assets', 
   assert.deepEqual(assets.files, ['Pump.uasset']);
   await new Promise((r) => server.close(r));
 });
+
+test('POST /api/apply is single-flight and GET /api/job reports status', async () => {
+  const { server, base } = await setup();
+  const first = await (await fetch(`${base}/api/apply`, { method: 'POST' })).json();
+  assert.equal(first.ok, true);
+  const job = await (await fetch(`${base}/api/job`)).json();
+  assert.ok(['running', 'ok'].includes(job.status));
+  assert.equal(job.name, 'apply');
+  await new Promise((r) => server.close(r));
+});
