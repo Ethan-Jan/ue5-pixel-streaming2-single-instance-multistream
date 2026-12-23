@@ -2,6 +2,7 @@
 import './app.test.mjs';
 import './admin-config.test.mjs';
 import './admin-api.test.mjs';
+import './admin-command.test.mjs';
 import './protocol.test.mjs';
 import './startup-args.test.mjs';
 import './ue-root.test.mjs';
