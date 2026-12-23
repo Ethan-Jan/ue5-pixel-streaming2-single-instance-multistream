@@ -138,6 +138,28 @@ test('POST /api/rebuild returns 409 while a job is running without rewriting ini
   await new Promise((r) => server.close(r));
 });
 
+// 复核最终评审 Critical：stop-all.ps1 会停掉官方 wilbur，两份作业步骤必须先重启信令再起 UE。
+test('/api/apply and /api/rebuild restart signalling before starting UE', async () => {
+  const calls = [];
+  const iniDir = await mkdtemp(join(tmpdir(), 'admin-signalling-'));
+  const gameIni = join(iniDir, 'DefaultGame.ini'); const engineIni = join(iniDir, 'DefaultEngine.ini');
+  await writeFile(gameIni, '[/Script/UnrealEd.ProjectPackagingSettings]\n+MapsToCook=(FilePath="/Game/Maps/Old")\n');
+  await writeFile(engineIni, '[/Script/EngineSettings.GameMapsSettings]\nGameDefaultMap=/Game/Maps/Old.Old\n');
+  const { server, base } = await setup({ gameIni, engineIni, runScript: async (script) => { calls.push(script); } });
+  assert.equal((await fetch(`${base}/api/apply`, { method: 'POST' })).status, 202);
+  await settle(base);
+  assert.ok(calls.indexOf('start-server.ps1') > calls.indexOf('stop-all.ps1'));
+  assert.equal(calls.indexOf('start-instance.ps1'), calls.indexOf('start-server.ps1') + 1);
+  assert.deepEqual(calls, ['stop-all.ps1', 'start-server.ps1', 'start-instance.ps1']);
+  calls.length = 0;
+  assert.equal((await fetch(`${base}/api/rebuild`, { method: 'POST' })).status, 202);
+  await settle(base);
+  assert.ok(calls.indexOf('start-server.ps1') > calls.indexOf('stop-all.ps1'));
+  assert.equal(calls.indexOf('start-instance.ps1'), calls.indexOf('start-server.ps1') + 1);
+  assert.deepEqual(calls, ['package.ps1', 'stop-all.ps1', 'start-server.ps1', 'start-instance.ps1']);
+  await new Promise((r) => server.close(r));
+});
+
 test('POST /api/rebuild double-click writes cook ini once and never returns 500', async () => {
   let release;
   const held = new Promise((r) => { release = r; });

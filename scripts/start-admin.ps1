@@ -1,13 +1,10 @@
 ﻿# 启动开发机后管服务：用官方 setup-infra 下载的便携 Node 跑 admin\server.mjs。
-param(
-    [int]$Port = 0
-)
-
 . "$PSScriptRoot\lib\common.ps1"
 
 $root = Get-RepoRoot
 $cfg = Get-SessionsConfig -RepoRoot $root
-if ($Port -eq 0) { $Port = [int]$cfg.admin.port }
+# 端口唯一来源是 Config/sessions.json 的 admin.port；不提供 -Port 覆盖（server.mjs 也只读该配置）。
+$AdminPort = [int]$cfg.admin.port
 
 $node = Join-Path $root 'third_party\PixelStreamingInfrastructure\SignallingWebServer\platform_scripts\cmd\node\node.exe'
 $entry = Join-Path $root 'admin\server.mjs'
@@ -35,11 +32,11 @@ $ok = $false
 for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Milliseconds 500
     if ($proc.HasExited) { break }
-    $ok = Test-NetConnection -ComputerName 127.0.0.1 -Port $Port -InformationLevel Quiet -WarningAction SilentlyContinue
+    $ok = Test-NetConnection -ComputerName 127.0.0.1 -Port $AdminPort -InformationLevel Quiet -WarningAction SilentlyContinue
     if ($ok) { break }
 }
 if (-not $ok) {
     Get-Content -LiteralPath $errLog -ErrorAction SilentlyContinue | Select-Object -Last 20
-    Fail "Admin server did not listen on $Port; see logs\admin.err.log"
+    Fail "Admin server did not listen on $AdminPort; see logs\admin.err.log"
 }
-Write-Host "Admin server running (pid $($proc.Id)): http://127.0.0.1:$Port/admin.html"
+Write-Host "Admin server running (pid $($proc.Id)): http://127.0.0.1:$AdminPort/admin.html"

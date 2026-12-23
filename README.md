@@ -70,7 +70,7 @@ JSON 配置不支持注释（严格 JSON 会被 `jq` 与 PowerShell `ConvertFrom
 - `Config/DefaultEngine.ini`：默认地图、GameMode 与渲染开关；`Config/DefaultGame.ini`：包名与 cook 目录。
 - `package.json`：仅用于 macOS 侧运行 `node --test tests/`。
 - `admin.port` / `admin.commandStream`：后管 REST 端口与借用的 player 路。
-- `instance.quality` / `instance.map` / `instance.lookAt`：画质档、默认地图、相机朝向中心。
+- `instance.quality` / `instance.map` / `instance.lookAt`：画质档、默认地图、相机朝向中心。画质与朝向随 `start-instance.ps1` 启动参数重启 UE 生效；`instance.map` 只在「重建并交付」时由 `/api/rebuild` 写入 `Config/DefaultEngine.ini` 的 `GameDefaultMap`，「保存并应用」重启不改默认地图。
 - `spawnPoints[]`：8 组相机出生点，替换 UE 侧编译期常量。
 - `scene.maps[]` / `scene.assetsDir`：要 cook 的地图清单、资产投放目录。
 
@@ -86,7 +86,7 @@ JSON 配置不支持注释（严格 JSON 会被 `jq` 与 PowerShell `ConvertFrom
 .\scripts\start-admin.ps1
 ```
 
-打开 `http://127.0.0.1:8090/admin.html`。左侧 iframe 是被调试工位的官方播放器画面，右侧可调镜头、画质、场景开关、出生点、地图清单，并查状态与作业进度。静态项（路数/分辨率/帧率/默认地图/出生点）点「保存并应用」会重启 UE；运行时项通过官方 `emitCommand` 的 `Command=51` 消息热生效。
+打开 `http://127.0.0.1:8090/admin.html`。左侧 iframe 是被调试工位的官方播放器画面，右侧可调镜头、画质、场景开关、出生点、地图清单，并查状态与作业进度（构建/PowerShell/UAT 的 stdout+stderr 在 `#job` / `GET /api/job`）。静态项（路数/分辨率/帧率/出生点）点「保存并应用」会按 `stop-all.ps1` → `start-server.ps1` → `start-instance.ps1` 重启官方信令与 UE；默认地图只在「重建并交付」生效（写 `GameDefaultMap`）。运行时项通过官方 `emitCommand` 的 `Command=51` 消息热生效。
 
 换场景/模型：把**已在 UE 编辑器里导入好的 `.uasset`** 放进 `Content/Assets/`，把自己的 `.umap` 放进 `Content/Maps/`，在后管勾选 `scene.maps[]` 后点「重建并交付」；作业会写 cook 清单与默认地图、调 `package.ps1`、重启实例，产物仍在 `Build/Windows/`。`.fbx`/`.gltf` 原始格式的自动导入不在首版范围。
 

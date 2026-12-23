@@ -1,5 +1,5 @@
 // 后管 UI 接线：同源 iframe 调官方 emitCommand，REST 管配置与作业。
-import { COMMANDS, buildCommand, sendCommand } from './admin-commands.js';
+import { COMMANDS, SCENE_TAGS, buildCommand, sendCommand } from './admin-commands.js';
 
 const $ = (id) => document.getElementById(id);
 let cfg = null;
@@ -16,14 +16,39 @@ function stream() {
   return $('preview').contentWindow && $('preview').contentWindow.pixelStreaming;
 }
 
-async function command(name, payload) {
-  const ok = await sendCommand(stream, buildCommand(name, payload));
+// payload 用函数传入，字段读取与校验的同步异常也会由调用的 .catch() 显示到状态区。
+async function command(name, makePayload) {
+  const ok = await sendCommand(stream, buildCommand(name, makePayload()));
   $('conn').textContent = ok ? '已连接' : '未连接';
   if (!ok) throw new Error('DataChannel 未连接，命令未送达');
   await refreshStatus();
 }
 
-function vec(idX, idY, idZ) { return [Number($(idX).value), Number($(idY).value), Number($(idZ).value)]; }
+// 空输入不能静默变成 0（Number('') === 0 会把镜头瞬移到原点）；缺字段显式报错。
+function number(id) {
+  const raw = $(id).value;
+  const n = Number(raw);
+  if (String(raw).trim() === '' || !Number.isFinite(n)) throw new Error(`镜头字段 ${id} 需要数值`);
+  return n;
+}
+function vec(idX, idY, idZ) { return [number(idX), number(idY), number(idZ)]; }
+
+// 与 UE 侧 FVector::Rotation() 同法，从出生点朝 instance.lookAt 推导 Pitch/Yaw。
+function lookAtRotation(p) {
+  const [tx, ty, tz] = cfg.instance.lookAt;
+  const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z;
+  const deg = 180 / Math.PI;
+  return [Math.atan2(dz, Math.hypot(dx, dy)) * deg, Math.atan2(dy, dx) * deg];
+}
+
+// 按选中工位预填位姿与 FOV；切换工位时刷新，避免空字段被当成 0。
+function fillCamera() {
+  const p = cfg.spawnPoints[$('streamId').selectedIndex];
+  const [pitch, yaw] = lookAtRotation(p);
+  $('locX').value = p.x; $('locY').value = p.y; $('locZ').value = p.z;
+  $('pitch').value = pitch; $('yaw').value = yaw;
+  $('fov').value = 90;
+}
 
 async function refreshStatus() {
   try {
@@ -61,6 +86,16 @@ async function init() {
     option.textContent = `${s.name} (${s.id})`;
     $('streamId').appendChild(option);
   }
+  // tag 下拉只取与 UE 侧一致的白名单枚举，UI 无法送出会被拒绝的值。
+  for (const tag of SCENE_TAGS) {
+    const option = document.createElement('option');
+    option.value = tag;
+    option.textContent = tag;
+    $('tag').appendChild(option);
+  }
+  $('tag').value = 'Machine';
+  $('streamId').onchange = fillCamera;
+  fillCamera();
   $('quality').value = cfg.instance.quality;
   $('streams').value = cfg.instance.streams;
   $('resX').value = cfg.instance.width;
@@ -92,13 +127,13 @@ async function init() {
   setInterval(refreshStatus, 3000);
 }
 
-$('applyCamera').onclick = () => command(COMMANDS.SET_CAMERA, {
+$('applyCamera').onclick = () => command(COMMANDS.SET_CAMERA, () => ({
   streamId: $('streamId').value, location: vec('locX', 'locY', 'locZ'),
-  rotation: [Number($('pitch').value), Number($('yaw').value), 0], fov: Number($('fov').value)
-}).catch((e) => { $('status').textContent = String(e); });
-$('resetCamera').onclick = () => command(COMMANDS.RESET_CAMERA, { streamId: $('streamId').value }).catch((e) => { $('status').textContent = String(e); });
-$('applyQuality').onclick = () => command(COMMANDS.SET_QUALITY, { quality: $('quality').value }).catch((e) => { $('status').textContent = String(e); });
-$('applyScene').onclick = () => command(COMMANDS.SET_SCENE_VISIBLE, { tag: $('tag').value, visible: $('visible').checked }).catch((e) => { $('status').textContent = String(e); });
+  rotation: [number('pitch'), number('yaw'), 0], fov: number('fov')
+})).catch((e) => { $('status').textContent = String(e); });
+$('resetCamera').onclick = () => command(COMMANDS.RESET_CAMERA, () => ({ streamId: $('streamId').value })).catch((e) => { $('status').textContent = String(e); });
+$('applyQuality').onclick = () => command(COMMANDS.SET_QUALITY, () => ({ quality: $('quality').value })).catch((e) => { $('status').textContent = String(e); });
+$('applyScene').onclick = () => command(COMMANDS.SET_SCENE_VISIBLE, () => ({ tag: $('tag').value, visible: $('visible').checked })).catch((e) => { $('status').textContent = String(e); });
 $('applyConfig').onclick = async () => {
   try { await api('/api/config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(collectConfig()) }); await api('/api/apply', { method: 'POST' }); cfg = collectConfig(); await refreshStatus(); }
   catch (e) { $('status').textContent = String(e); }

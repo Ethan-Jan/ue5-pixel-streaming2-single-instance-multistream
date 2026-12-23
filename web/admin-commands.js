@@ -6,6 +6,9 @@ export const COMMANDS = Object.freeze({
   SET_SCENE_VISIBLE: 'setSceneVisible'
 });
 
+// 与 Source/FactoryCloud/FactoryScene.cpp 实际打上的分组 tag 一致；UE 侧拒绝枚举外的值。
+export const SCENE_TAGS = Object.freeze(['Ground', 'Building', 'Tank', 'Machine', 'Conveyor']);
+
 // 三维向量必须是三个有限数字，避免把非法坐标送进 UE 侧。
 const isVec3 = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
 
@@ -31,7 +34,7 @@ export function buildCommand(name, payload = {}) {
       if (!['Low', 'Medium'].includes(payload.quality)) throw new Error('quality must be Low or Medium');
       return { cmd: name, quality: payload.quality };
     case COMMANDS.SET_SCENE_VISIBLE:
-      if (typeof payload.tag !== 'string' || typeof payload.visible !== 'boolean') throw new Error('setSceneVisible needs tag and visible');
+      if (!SCENE_TAGS.includes(payload.tag) || typeof payload.visible !== 'boolean') throw new Error('setSceneVisible needs known tag and visible');
       return { cmd: name, tag: payload.tag, visible: payload.visible };
   }
 }

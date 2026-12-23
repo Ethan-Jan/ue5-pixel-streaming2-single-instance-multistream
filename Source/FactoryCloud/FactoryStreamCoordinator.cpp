@@ -280,6 +280,15 @@ bool AFactoryStreamCoordinator::ExecuteCommand(const TSharedPtr<FJsonObject>& Co
         FString Tag; bool bVisible = false;
         if (!Command->TryGetStringField(TEXT("tag"), Tag) || !Command->TryGetBoolField(TEXT("visible"), bVisible))
         { OutError = TEXT("setSceneVisible needs tag/visible"); return false; }
+        // 只接受 FactoryScene.cpp 实际打上的分组；未知 tag 不能静默成功并污染引擎名称表。
+        static const FString ValidTags[] = { TEXT("Ground"), TEXT("Building"), TEXT("Tank"), TEXT("Machine"), TEXT("Conveyor") };
+        bool bKnownTag = false;
+        for (const FString& Valid : ValidTags)
+        {
+            if (Tag == Valid) { bKnownTag = true; break; }
+        }
+        if (!bKnownTag)
+        { OutError = TEXT("unknown tag"); return false; }
         if (AFactorySceneActor* Scene = Cast<AFactorySceneActor>(UGameplayStatics::GetActorOfClass(GetWorld(), AFactorySceneActor::StaticClass())))
         { Scene->SetGroupVisible(FName(*Tag), bVisible); return true; }
         OutError = TEXT("scene actor not found"); return false;

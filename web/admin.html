@@ -22,18 +22,19 @@
         <button id="applyCamera">应用镜头</button><button id="resetCamera">复位</button>
       </fieldset>
       <fieldset><legend>画质 / 流参数（静态项需重启）</legend>
-        <p class="hint">路数 / 分辨率 / 帧率 / 默认地图 / 出生点需应用重启后生效。</p>
+        <p class="hint">路数 / 分辨率 / 帧率 / 出生点需应用重启后生效；默认地图只经「重建并交付」生效。</p>
         <label>画质 <select id="quality"><option>Medium</option><option>Low</option></select></label>
         <label>路数 <input id="streams" type="number" min="1" max="8"></label>
         <label>分辨率宽 <input id="resX" type="number"></label><label>分辨率高 <input id="resY" type="number"></label>
         <label>帧率 <input id="fps" type="number"></label>
-        <label>默认地图 <input id="defaultMap"></label>
+        <label>默认地图（需重建交付）<input id="defaultMap"></label>
         <button id="applyQuality">应用画质（热）</button>
         <button id="applyConfig">保存并应用（重启 UE）</button>
         <label>出生点（每行 x,y,z）<textarea id="spawnPoints" rows="8"></textarea></label>
       </fieldset>
       <fieldset><legend>场景</legend>
-        <label>tag <input id="tag" value="Machine"></label><label>可见 <input id="visible" type="checkbox" checked></label>
+        <!-- tag 选项由 SCENE_TAGS 填充，与 UE 侧白名单一致，无法送出被拒绝的值。 -->
+        <label>tag <select id="tag"></select></label><label>可见 <input id="visible" type="checkbox" checked></label>
         <button id="applyScene">应用场景开关</button>
         <p>要 cook 的地图（勾选后重建）：</p>
         <div id="maps"></div>

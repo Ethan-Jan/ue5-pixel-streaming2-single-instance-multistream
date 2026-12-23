@@ -40,6 +40,17 @@ test('static config controls, scene section, map checkboxes and product path', (
   assert.doesNotMatch(camera[0], /id="tag"/);
 });
 
+// 复核最终评审：tag 用镜像枚举的下拉，镜头字段按选中工位预填且空值显式报错。
+test('tag select mirrors SCENE_TAGS and camera fields are prefilled', () => {
+  assert.match(html, /<select id="tag"><\/select>/);
+  assert.doesNotMatch(html, /<input id="tag"/);
+  assert.match(js, /SCENE_TAGS/);
+  assert.match(js, /function fillCamera\(\)/);
+  assert.match(js, /\$\('streamId'\)\.onchange = fillCamera/);
+  assert.match(js, /lookAtRotation/);
+  assert.match(js, /镜头字段/);
+});
+
 test('wiring reads /api/maps, config fields, checkboxes and exePath', () => {
   assert.match(js, /\/api\/maps/);
   assert.match(js, /createElement\('input'\)/);

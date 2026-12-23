@@ -87,7 +87,7 @@ flowchart LR
 
 ### 三条数据流
 
-1. **静态项（重启生效）**：后管表单 → `PUT /api/config` 写 `Config/sessions.json` → `POST /api/apply` 顺序调 `stop-all.ps1` + `start-instance.ps1`（参数从配置读），并把 `Config/sessions.json` 重拷到 `www/sessions.json`，避免 8080 入口页读到旧槽位。
+1. **静态项（重启生效）**：后管表单 → `PUT /api/config` 写 `Config/sessions.json` → `POST /api/apply` 顺序调 `stop-all.ps1` → `start-server.ps1` → `start-instance.ps1`（参数从配置读），并把 `Config/sessions.json` 重拷到 `www/sessions.json`，避免 8080 入口页读到旧槽位。**注意**：`stop-all.ps1` 同时停掉 `logs/server.pid` 指向的官方 wilbur（8080/8888），而 `start-instance.ps1` 只启动 UE exe、不拉信令；两步之间必须用 `start-server.ps1` 重启信令，否则 streamer 无法注册、iframe 播放器连不上、3 路基线全断、`emitCommand` 重试落空。`/api/rebuild` 打包后的尾部步骤与此完全一致。
 2. **运行时项（热生效）**：后管 `iframe.contentWindow.pixelStreaming.emitCommand({...})` → 官方前端编码 `Command=51 [string]` → DataChannel → 信令 → 该路 streamer 的 `InputHandler` → `FactoryCommandDispatcher` → `AFactoryStreamCoordinator::ExecuteCommand()` 按 `streamId` 精确作用于某个 `AFactoryStreamActor`（或全局操作），不中断其他流。
 3. **视觉反馈**：iframe 本身就是被调试那路的官方播放器画面，调完镜头立刻看到结果；状态与错误从 `/api/status`（读 `logs/instance.out.log` 的 `[FactoryCommand]` 等行）与 REST 响应读取，不自建状态回传协议。
 
@@ -126,7 +126,8 @@ flowchart LR
 | 字段 | 用途 | 生效方式 |
 |---|---|---|
 | `admin.port`、`admin.commandStream` | admin server 监听端口、后管借用的 player 路 | 重启 admin server |
-| `instance.quality`、`instance.map`、`instance.lookAt` | 画质档、默认地图、相机朝向中心 | 重启 UE / 重新打包 |
+| `instance.quality`、`instance.lookAt` | 画质档、相机朝向中心 | 重启 UE（`start-instance.ps1` 的 `-FactoryQuality`/`-FactoryLookAt`） |
+| `instance.map` | 默认地图（`GameDefaultMap`） | 重新打包（重建并交付）：只由 `/api/rebuild` 写入 `DefaultEngine.ini`；「保存并应用」仅重启 UE，不改默认地图 |
 | `instance.streams/width/height/fps` | 既有进程级流参数 | 重启 UE |
 | `spawnPoints[]` | 替换 `FactoryStreamCoordinator.cpp` 的编译期常量 | `-FactorySpawnPoints=` 传给 UE |
 | `scene.maps[]`、`scene.assetsDir` | 要 cook 的地图清单、资产投放目录 | 重建打包 |
@@ -145,7 +146,7 @@ flowchart LR
 | `setCamera` | `streamId`, `location`, `rotation`, `fov?` | 设置某工位 `SceneCapture` 位姿与 FOV |
 | `resetCamera` | `streamId` | 回到该路配置的出生点 + `lookAt` 朝向 |
 | `setQuality` | `quality` = Low/Medium | 复用 `ApplyQuality` 那组 `GEngine->Exec` 画质命令，不动 FPS/分辨率 |
-| `setSceneVisible` | `tag`, `visible` | 按 `FactoryScene.cpp` 打的 tag 开关某类设备/建筑 |
+| `setSceneVisible` | `tag` = `Ground`/`Building`/`Tank`/`Machine`/`Conveyor`, `visible` | 按 `FactoryScene.cpp` 打的 tag 开关某类设备/建筑；枚举外 `tag` 返回 `unknown tag` 错误，`web/admin-commands.js` 的 `SCENE_TAGS` 镜像同一枚举 |
 
 分发器假定输入不可信：逐字段类型/范围校验（数值有限、枚举白名单、`streamId` 必须存在于当前槽位），不使用 `emitUIInteraction`、不新增 UE 端口、不引入 UI 交互蓝图。
 
@@ -158,8 +159,8 @@ flowchart LR
 | `GET /api/config` | 读 `Config/sessions.json` |
 | `PUT /api/config` | 校验后原子写（临时文件 + rename），保留 2 空格缩进 |
 | `GET /api/status` | 读 `logs/instance.out.log`、`logs/signalling.out.log` 尾部，过滤 `[FactoryCommand]`/`[FactoryMultiStream]` |
-| `POST /api/apply` | 顺序 `stop-all.ps1` → `start-instance.ps1`；重拷 `Config/sessions.json` → `www/sessions.json` |
-| `POST /api/rebuild` | 按 `scene.maps[]` 写 `DefaultGame.ini` 的 `+MapsToCook`、`DefaultEngine.ini` 的 `GameDefaultMap` → `package.ps1 -Config Shipping -Map ...` → `/api/apply` |
+| `POST /api/apply` | 顺序 `stop-all.ps1` → `start-server.ps1`（恢复官方 wilbur/8080/8888）→ `start-instance.ps1`；重拷 `Config/sessions.json` → `www/sessions.json` |
+| `POST /api/rebuild` | 按 `scene.maps[]` 写 `DefaultGame.ini` 的 `+MapsToCook`、`DefaultEngine.ini` 的 `GameDefaultMap` → `package.ps1 -Config Shipping -Map ...` → 与 `POST /api/apply` 同尾（`stop-all.ps1` → `start-server.ps1` → `start-instance.ps1`） |
 | `GET /api/job` | 作业状态（running/ok/fail）+ 日志尾部；单一作业锁，同时只跑一个 |
 | `GET /api/assets` | 只读列 `Content/Assets/` |
 
@@ -170,8 +171,8 @@ flowchart LR
 `http://127.0.0.1:8090/admin.html`；左侧 iframe 实时预览（被调试那路的官方播放器画面），右侧四分区：
 
 1. **镜头**：下拉选 `streamId`（来自 `streams[]`），X/Y/Z、Pitch/Yaw/FOV 输入 → 「应用」发 `setCamera`、「复位」发 `resetCamera`。`emitCommand` 返回 `false` 时显示「未连接」并轮询重试，不假装成功。
-2. **流参数**：`quality` 走运行时 `setQuality`；路数/分辨率/帧率/默认地图标为「需应用重启」，`spawnPoints[]` 8 组坐标可编辑 → 「保存并应用」。
-3. **场景**：`setSceneVisible` 的 tag 开关；`scene.maps[]` 勾选；`Content/Assets/` 只读清单 + 「重建并交付」按钮。
+2. **流参数**：`quality` 走运行时 `setQuality`；路数/分辨率/帧率/出生点标为「需应用重启」，默认地图标为「需重建交付」（只有 `/api/rebuild` 写 `GameDefaultMap`），`spawnPoints[]` 8 组坐标可编辑 → 「保存并应用」。镜头位姿/FOV 输入框按选中工位的 `spawnPoints[]` 与 `lookAt` 推导朝向预填，切换工位时刷新，空字段须显式报错而不是当 0。
+3. **场景**：`setSceneVisible` 的 tag 开关用 `SCENE_TAGS` 下拉（不能送出枚举外值）；`scene.maps[]` 勾选；`Content/Assets/` 只读清单 + 「重建并交付」按钮。
 4. **状态/作业**：`/api/status` 日志尾部、`/api/job` 构建进度与 `Build/Windows/` 产物路径。
 
 iframe 的 URL 由 `admin.commandStream` 与 `server.playerPort` 生成：`./player.html?StreamerId=<commandStream>&ss=ws://127.0.0.1:<playerPort>`。不引入前端框架；样式朴素够用。
@@ -180,7 +181,7 @@ iframe 的 URL 由 `admin.commandStream` 与 `server.playerPort` 生成：`./pla
 
 1. `Content/Assets/` 为约定投放目录，放**用户已导入好的 `.uasset`**；加入 `.gitignore` 并保留 `Content/Assets/.gitkeep` 说明。`Config/DefaultGame.ini` 在既有 `+DirectoriesToAlwaysCook=(Path="/Engine/BasicShapes")` 之后追加 `+DirectoriesToAlwaysCook=(Path="/Game/Assets")`，让未被地图直接引用的资产也进包。
 2. 换地图：把自己的 `Content/Maps/<X>.umap` 放进工程，在后管 `scene.maps[]` 勾选；重建时 admin server 把清单写进 `+MapsToCook` 并同步 `DefaultEngine.ini` 的 `GameDefaultMap`，再调 `package.ps1 -Config Shipping -Map ...`。`.umap` 里 `/Script/FactoryCloud` 引用不变，模块名保持。
-3. 后管「资产」页只读列出 `Content/Assets/` 内容 + 「重建并交付」按钮 → 顺序：写配置 → `package.ps1` → `stop-all.ps1` + `start-instance.ps1` → 返回 `Build/Windows/` 路径；构建期间 `/api/job` 轮询日志。
+3. 后管「资产」页只读列出 `Content/Assets/` 内容 + 「重建并交付」按钮 → 顺序：写配置 → `package.ps1` → `stop-all.ps1` → `start-server.ps1` → `start-instance.ps1` → 返回 `Build/Windows/` 路径；构建期间 `/api/job` 轮询日志（PowerShell/UAT 的 stdout+stderr 都进作业日志，不落 `logs/admin.err.log`）。
 4. `scripts/create-factory-map.py` 仍只用于重建占位预览关卡，不参与用户地图。
 
 边界：`.fbx`/`.gltf` 原始格式的自动导入（Interchange / `UnrealEditor-Cmd`）不进首版。
@@ -197,7 +198,7 @@ iframe 的 URL 由 `admin.commandStream` 与 `server.playerPort` 生成：`./pla
 
 macOS 侧（`node --test tests/`）：
 - `tests/admin-config.test.mjs`：PUT 校验（非法端口、重复 id、`spawnPoints` 数量不足、非数值、未知字段）、原子写与格式。
-- `tests/admin-api.test.mjs`：临时目录起 server，测 GET/PUT/status/作业锁；不触碰真实 repo。
+- `tests/admin-api.test.mjs`：临时目录起 server，测 GET/PUT/status/作业锁，并用注入的 recording `runScript` 断言 `/api/apply` 与 `/api/rebuild` 步骤表都是 `start-server.ps1` → `start-instance.ps1`；不触碰真实 repo。
 - `tests/admin-command.test.mjs`：4 个 cmd 的载荷序列化、白名单拒绝（未知 cmd、保留字 `ConsoleCommand`、未知 `streamId`）。
 - `tests/startup-args.test.mjs`：追加 `-FactorySpawnPoints`/`lookAt` 契约断言。
 - 静态检查沿用：`.ps1` BOM + UTF-8、JSON 可解析、INI 结构。

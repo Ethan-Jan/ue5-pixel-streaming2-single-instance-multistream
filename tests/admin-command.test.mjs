@@ -1,7 +1,7 @@
 // 后管命令协议的纯函数测试：白名单构造、保留字拒绝与 DataChannel 重试。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COMMANDS, buildCommand, sendCommand } from '../web/admin-commands.js';
+import { COMMANDS, SCENE_TAGS, buildCommand, sendCommand } from '../web/admin-commands.js';
 
 test('buildSetCamera produces exact whitelisted payload', () => {
   const c = buildCommand(COMMANDS.SET_CAMERA, { streamId: 's2', location: [1, 2, 3], rotation: [0, 90, 0], fov: 75 });
@@ -15,6 +15,16 @@ test('other three commands and unknown command rejection', () => {
   assert.throws(() => buildCommand('evil', {}), /unknown command/);
   assert.throws(() => buildCommand(COMMANDS.SET_QUALITY, { quality: 'Ultra' }), /quality/);
   assert.throws(() => buildCommand(COMMANDS.SET_CAMERA, { streamId: 's9' }), /location/);
+});
+
+// 复核最终评审：tag 必须按 FactoryScene.cpp 实际分组白名单校验，枚举与 UE 侧镜像一致。
+test('setSceneVisible only accepts tags used by FactoryScene.cpp', () => {
+  assert.deepEqual(SCENE_TAGS, ['Ground', 'Building', 'Tank', 'Machine', 'Conveyor']);
+  for (const tag of SCENE_TAGS) {
+    assert.equal(buildCommand(COMMANDS.SET_SCENE_VISIBLE, { tag, visible: true }).tag, tag);
+  }
+  assert.throws(() => buildCommand(COMMANDS.SET_SCENE_VISIBLE, { tag: 'Evil', visible: true }), /tag/);
+  assert.throws(() => buildCommand(COMMANDS.SET_SCENE_VISIBLE, { tag: '', visible: false }), /tag/);
 });
 
 test('rejects the official ConsoleCommand reserved key', () => {

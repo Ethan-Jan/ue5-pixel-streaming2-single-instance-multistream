@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SCENE_TAGS } from '../web/admin-commands.js';
 const src = (p) => readFileSync(fileURLToPath(new URL('../' + p, import.meta.url)), 'utf8');
 const actor = () => src('Source/FactoryCloud/FactoryStreamActor.cpp');
 const coord = () => src('Source/FactoryCloud/FactoryStreamCoordinator.cpp');
@@ -30,6 +31,20 @@ test('coordinator executes whitelisted commands and parses spawn points', () => 
 test('scene exposes group visibility and tags', () => {
   assert.match(src('Source/FactoryCloud/FactoryScene.cpp'), /SetGroupVisible/);
   assert.match(src('Source/FactoryCloud/FactoryScene.cpp'), /ComponentTags/);
+});
+
+// 复核最终评审：setSceneVisible.tag 的白名单必须与 FactoryScene.cpp 实际分组一致，且先于 FName/SetGroupVisible 校验。
+test('setSceneVisible validates tag against the actual scene groups', () => {
+  const c = coord();
+  const scene = src('Source/FactoryCloud/FactoryScene.cpp');
+  assert.match(c, /OutError = TEXT\("unknown tag"\)/);
+  assert.match(c, /unknown tag[\s\S]*SetGroupVisible/);
+  assert.match(c, /ValidTags/);
+  assert.match(c, /bKnownTag/);
+  for (const tag of SCENE_TAGS) {
+    assert.match(c, new RegExp(`TEXT\\("${tag}"\\)`));
+    assert.match(scene, new RegExp(`TEXT\\("${tag}"\\)`));
+  }
 });
 
 test('braces balanced in all UE sources', () => {

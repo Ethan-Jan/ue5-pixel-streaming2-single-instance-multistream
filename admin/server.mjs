@@ -95,9 +95,11 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
       if (p === '/api/job' && req.method === 'GET') return json(res, 200, runner.current());
       if (p === '/api/apply' && req.method === 'POST') {
         if (jobConflict()) return json(res, 409, { ok: false, error: 'job already running' });
+        // stop-all.ps1 连官方 wilbur 一起停；必须先恢复 8080/8888，UE streamer 才能注册。
         const job = runner.start('apply', [
           { label: 'copy config to www', script: '', args: [] },
           { label: 'stop', script: 'stop-all.ps1', args: [] },
+          { label: 'start signalling', script: 'start-server.ps1', args: [] },
           { label: 'start', script: 'start-instance.ps1', args: [] }
         ]);
         return json(res, 202, { ok: true, job });
@@ -108,10 +110,12 @@ export function createAdminServer({ configPath, wwwDir, webDir, assetsDir, logsD
         try {
           const cfg = await loadConfig(configPath);
           await writeCookConfig({ gameIni, engineIni, maps: cfg.scene.maps, defaultMap: cfg.instance.map });
+          // 与 /api/apply 同一尾部：打包后先重启信令，再启动 UE 实例。
           const job = runner.start('rebuild', [
             { label: 'package', script: 'package.ps1', args: ['-Config', 'Shipping', '-Map', cfg.scene.maps.join('+')] },
             { label: 'copy config to www', script: '', args: [] },
             { label: 'stop', script: 'stop-all.ps1', args: [] },
+            { label: 'start signalling', script: 'start-server.ps1', args: [] },
             { label: 'start', script: 'start-instance.ps1', args: [] }
           ]);
           return json(res, 202, { ok: true, job });
@@ -150,6 +154,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const configPath = join(root, 'Config', 'sessions.json');
   loadConfig(configPath).then((cfg) => {
+    // 端口唯一来源是 Config/sessions.json；start-admin.ps1 不提供 -Port 覆盖。
     const port = cfg.admin.port;
     const server = createAdminServer({
       configPath,
