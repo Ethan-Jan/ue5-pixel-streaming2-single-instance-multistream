@@ -38,3 +38,43 @@ test('braces balanced in all UE sources', () => {
     assert.equal((s.match(/{/g) || []).length, (s.match(/}/g) || []).length, f);
   }
 });
+
+// 复核评审 finding：未知字段必须按 cmd 的允许字段集合拒绝，而不是只校验保留字与 cmd。
+test('dispatcher allowlists fields per cmd and rejects unknown fields', () => {
+  const s = disp();
+  assert.match(s, /AllowedFields\(const FString& Cmd\)/);
+  assert.match(s, /Obj->Values/);
+  assert.match(s, /MakeStringView\(Field.Key\)/);
+  assert.match(s, /Key.Equals\(Allowed\)/);
+  assert.match(s, /OutError = TEXT\("unknown field"\)/);
+  assert.match(s, /unknown field[\s\S]*OutCommand = Obj/);
+  for (const field of ['cmd','streamId','location','rotation','fov','quality','tag','visible']) {
+    assert.match(s, new RegExp('Fields.Add\\(TEXT\\("' + field + '"\\)\\)'));
+  }
+  assert.match(s, /Cmd == TEXT\("setCamera"\)[\s\S]*Fields.Add\(TEXT\("fov"\)\)/);
+  assert.match(s, /Cmd == TEXT\("resetCamera"\)[\s\S]*Fields.Add\(TEXT\("streamId"\)\)/);
+  assert.match(s, /Cmd == TEXT\("setQuality"\)[\s\S]*Fields.Add\(TEXT\("quality"\)\)/);
+});
+
+// 复核评审 finding：运行时 Low→Medium 必须恢复 Low 关闭的阴影/泛光/AO。
+test('Medium restores the cvars Low disabled at runtime', () => {
+  const s = src('Source/FactoryCloud/FactoryQuality.cpp');
+  const branch = s.match(/else\s*\{([\s\S]*?)\}/);
+  assert.ok(branch, 'Medium 分支存在');
+  for (const cvar of ['r.ScreenPercentage 100','r.ShadowQuality 3','r.BloomQuality 5','r.AmbientOcclusionLevels 3']) {
+    assert.match(branch[1], new RegExp('GEngine->Exec\\(World, TEXT\\("' + cvar + '"\\)\\)'));
+  }
+});
+
+// 复核评审 finding：setCamera 每个向量元素与 fov 都要类型/有限性校验。
+test('setCamera validates vector elements and fov type', () => {
+  const s = coord();
+  assert.match(s, /Vectors\[\] = \{ Loc, Rot \}/);
+  assert.match(s, /Value->Type != EJson::Number/);
+  assert.match(s, /FMath::IsFinite\(Value->AsNumber\(\)\)/);
+  assert.match(s, /non-finite or non-numeric vector/);
+  assert.match(s, /non-finite or non-numeric vector[\s\S]*Target->SetActorLocationAndRotation/);
+  assert.match(s, /HasField\(TEXT\("fov"\)\)/);
+  assert.match(s, /TryGetNumberField\(TEXT\("fov"\), Fov\) \|\| !FMath::IsFinite\(Fov\)/);
+  assert.match(s, /non-finite or non-numeric fov/);
+});

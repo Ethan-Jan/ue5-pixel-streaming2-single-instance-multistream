@@ -16,6 +16,10 @@ void FactoryQuality::Apply(UWorld* World, const FString& Quality, int32 Fps)
     }
     else
     {
+        // 运行时 Low→Medium 必须恢复 Low 关闭的 cvar，否则留下阴影/泛光/AO 仍为 0 的半 Low 状态。
         GEngine->Exec(World, TEXT("r.ScreenPercentage 100"));
+        GEngine->Exec(World, TEXT("r.ShadowQuality 3"));
+        GEngine->Exec(World, TEXT("r.BloomQuality 5"));
+        GEngine->Exec(World, TEXT("r.AmbientOcclusionLevels 3"));
     }
 }

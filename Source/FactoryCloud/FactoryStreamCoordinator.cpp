@@ -231,12 +231,27 @@ bool AFactoryStreamCoordinator::ExecuteCommand(const TSharedPtr<FJsonObject>& Co
         const TArray<TSharedPtr<FJsonValue>>* Loc = nullptr; const TArray<TSharedPtr<FJsonValue>>* Rot = nullptr;
         if (!Target || !Command->TryGetArrayField(TEXT("location"), Loc) || !Command->TryGetArrayField(TEXT("rotation"), Rot) || !Loc || !Rot || Loc->Num() != 3 || Rot->Num() != 3)
         { OutError = TEXT("setCamera needs streamId/location/rotation"); return false; }
+        // 逐元素校验类型与有限性：AsNumber 会把字符串/布尔/对象静默当成数字取值。
+        const TArray<TSharedPtr<FJsonValue>>* Vectors[] = { Loc, Rot };
+        for (const TArray<TSharedPtr<FJsonValue>>* Vector : Vectors)
+        {
+            for (const TSharedPtr<FJsonValue>& Value : *Vector)
+            {
+                if (!Value.IsValid() || Value->Type != EJson::Number || !FMath::IsFinite(Value->AsNumber()))
+                { OutError = TEXT("non-finite or non-numeric vector"); return false; }
+            }
+        }
         const FVector Location((*Loc)[0]->AsNumber(), (*Loc)[1]->AsNumber(), (*Loc)[2]->AsNumber());
         const FRotator Rotation((*Rot)[0]->AsNumber(), (*Rot)[1]->AsNumber(), (*Rot)[2]->AsNumber());
-        if (Location.ContainsNaN()) { OutError = TEXT("non-finite location"); return false; }
         double Fov = 0.0;
-        if (Command->TryGetNumberField(TEXT("fov"), Fov) && Target->GetCapture())
-        { Target->GetCapture()->FOVAngle = FMath::Clamp(static_cast<float>(Fov), 10.f, 170.f); }
+        // fov 一旦出现就必须是有限数值，类型错误不能静默忽略。
+        if (Command->HasField(TEXT("fov")))
+        {
+            if (!Command->TryGetNumberField(TEXT("fov"), Fov) || !FMath::IsFinite(Fov))
+            { OutError = TEXT("non-finite or non-numeric fov"); return false; }
+            if (Target->GetCapture())
+            { Target->GetCapture()->FOVAngle = FMath::Clamp(static_cast<float>(Fov), 10.f, 170.f); }
+        }
         Target->SetActorLocationAndRotation(Location, Rotation);
         Target->SyncAngles(Rotation.Pitch, Rotation.Yaw);
         return true;
